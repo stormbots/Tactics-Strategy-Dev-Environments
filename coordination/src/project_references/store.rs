@@ -1,5 +1,7 @@
 //! Read-only observations of an existing per-account location record.
-//! No directory creation, repair, defaults, Save or operation authority.
+//! observe creates/repairs nothing and grants no operation authority. Explicit
+//! preference writes are isolated in persistence; no GUI Save is exposed here.
+pub mod persistence;
 use super::{decode, Platform, References, MAX_BYTES};
 use sha2::{Digest, Sha256};
 use std::{
@@ -23,6 +25,7 @@ pub enum Unavailable {
 pub struct Snapshot {
     references: References,
     fingerprint: String,
+    content_hash: [u8; 32],
 }
 
 impl Snapshot {
@@ -141,6 +144,7 @@ fn read_existing(directory: &Path) -> Result<Observation, Unavailable> {
     Ok(Observation::Saved(Snapshot {
         references,
         fingerprint: format!("{:x}", hash.finalize()),
+        content_hash: Sha256::digest(&bytes).into(),
     }))
 }
 
@@ -212,6 +216,63 @@ mod platform {
             change
         ))
     }
+
+    pub(super) fn object_identity(file: &File) -> Result<String, Unavailable> {
+        let m = file.metadata().map_err(|_| Unavailable::Storage)?;
+        Ok(format!("{}:{}:{}:{}", m.dev(), m.ino(), m.uid(), m.mode()))
+    }
+
+    pub(super) fn create_private(path: &Path) -> std::io::Result<File> {
+        use std::os::unix::fs::OpenOptionsExt;
+        OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK)
+            .open(path)
+    }
+
+    pub(super) fn open_gate(path: &Path) -> std::io::Result<File> {
+        OpenOptions::new()
+            .read(true)
+            .write(true)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK)
+            .open(path)
+    }
+
+    pub(super) fn lock_gate(file: &File) -> std::io::Result<()> {
+        use std::os::fd::AsRawFd;
+        if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+        Ok(())
+    }
+
+    pub(super) fn publish(source: &Path, destination: &Path, replace: bool) -> std::io::Result<()> {
+        use std::{ffi::CString, os::unix::ffi::OsStrExt};
+        let source = CString::new(source.as_os_str().as_bytes())?;
+        let destination = CString::new(destination.as_os_str().as_bytes())?;
+        let flags = if replace { 0 } else { libc::RENAME_NOREPLACE };
+        if unsafe {
+            libc::syscall(
+                libc::SYS_renameat2,
+                libc::AT_FDCWD,
+                source.as_ptr(),
+                libc::AT_FDCWD,
+                destination.as_ptr(),
+                flags,
+            )
+        } != 0
+        {
+            return Err(std::io::Error::last_os_error());
+        }
+        Ok(())
+    }
+
+    pub(super) fn sync_directory(file: &File) -> std::io::Result<()> {
+        file.sync_all()
+    }
 }
 
 #[cfg(windows)]
@@ -222,13 +283,13 @@ mod platform;
 mod tests {
     use super::*;
 
-    struct Fixture {
+    pub(super) struct Fixture {
         _root: tempfile::TempDir,
-        directory: std::path::PathBuf,
+        pub(super) directory: std::path::PathBuf,
     }
 
     impl Fixture {
-        fn new() -> Self {
+        pub(super) fn new() -> Self {
             let root = tempfile::tempdir().unwrap();
             let root_path = root.path().canonicalize().unwrap();
             #[cfg(windows)]
@@ -243,12 +304,12 @@ mod tests {
                 directory,
             }
         }
-        fn write(&self, bytes: &[u8]) {
+        pub(super) fn write(&self, bytes: &[u8]) {
             let path = self.directory.join(FILE_NAME);
             fs::write(&path, bytes).unwrap();
             secure(&path, false, false);
         }
-        fn bytes(&self) -> Vec<u8> {
+        pub(super) fn bytes(&self) -> Vec<u8> {
             let workspace = if cfg!(windows) {
                 r"D:\Disconnected School Drive"
             } else {
@@ -257,7 +318,7 @@ mod tests {
             serde_json::to_vec(&serde_json::json!({"schema":1,"platform":if cfg!(windows) {"windows"} else {"linux"},
                 "revision":1,"workspace":workspace,"projects":[]})).unwrap()
         }
-        fn saved(&self) -> Snapshot {
+        pub(super) fn saved(&self) -> Snapshot {
             // Test the actual file checks even on administrator/root CI hosts.
             // The public ordinary-account guard is tested separately below.
             match read_existing(&self.directory).unwrap() {
@@ -268,7 +329,7 @@ mod tests {
     }
 
     #[cfg(target_os = "linux")]
-    fn secure(path: &Path, directory: bool, public: bool) {
+    pub(super) fn secure(path: &Path, directory: bool, public: bool) {
         use std::os::unix::fs::PermissionsExt;
         let mode = if directory {
             if public {
@@ -285,7 +346,7 @@ mod tests {
     }
 
     #[cfg(windows)]
-    fn secure(path: &Path, directory: bool, public: bool) {
+    pub(super) fn secure(path: &Path, directory: bool, public: bool) {
         // Fixed fixture-only script; the path travels as environment data.
         // Explicit current-SID ownership also covers administrator CI tokens,
         // whose default object owner can otherwise be Administrators.
