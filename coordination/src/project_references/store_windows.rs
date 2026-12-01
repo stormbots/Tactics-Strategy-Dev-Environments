@@ -5,7 +5,7 @@ use std::{
     os::windows::{
         ffi::OsStrExt,
         fs::{MetadataExt, OpenOptionsExt},
-        io::AsRawHandle,
+        io::{AsRawHandle, FromRawHandle},
     },
     ptr,
 };
@@ -185,7 +185,10 @@ pub(super) fn open(path: &Path, directory: bool) -> std::io::Result<File> {
     let mut options = OpenOptions::new();
     options
         .access_mode(FILE_GENERIC_READ)
-        .share_mode(FILE_SHARE_READ)
+        // Child publication can require write access to its parent directory.
+        // Keep the directory pinned against deletion/rename, while record
+        // handles still exclude both write and delete sharing.
+        .share_mode(FILE_SHARE_READ | if directory { FILE_SHARE_WRITE } else { 0 })
         .custom_flags(
             FILE_FLAG_OPEN_REPARSE_POINT
                 | if directory {
@@ -237,4 +240,139 @@ pub(super) fn identity(file: &File) -> Result<String, Unavailable> {
         i.ftCreationTime.dwLowDateTime,
         change
     ))
+}
+
+pub(super) fn object_identity(file: &File) -> Result<String, Unavailable> {
+    let i = info(file)?;
+    Ok(format!(
+        "{}:{}:{}:{}:{}",
+        i.dwVolumeSerialNumber,
+        i.nFileIndexHigh,
+        i.nFileIndexLow,
+        i.ftCreationTime.dwHighDateTime,
+        i.ftCreationTime.dwLowDateTime
+    ))
+}
+
+pub(super) fn create_private(path: &Path) -> std::io::Result<File> {
+    let user = user().map_err(|_| std::io::ErrorKind::PermissionDenied)?;
+    let user_sid = unsafe { (*user.as_ptr().cast::<TOKEN_USER>()).User.Sid };
+    let mut raw_sid = ptr::null_mut();
+    if unsafe { ConvertSidToStringSidW(user_sid, &mut raw_sid) } == 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    let mut length = 0;
+    while length < 4096 && unsafe { *raw_sid.add(length) } != 0 {
+        length += 1
+    }
+    let sid = String::from_utf16(unsafe { std::slice::from_raw_parts(raw_sid, length) });
+    unsafe { LocalFree(raw_sid.cast()) };
+    let sid = sid.map_err(|_| std::io::ErrorKind::InvalidData)?;
+    let sddl = wide(format!("O:{sid}D:P(A;;FA;;;{sid})(A;;FA;;;SY)(A;;FA;;;BA)"));
+    let mut descriptor = ptr::null_mut();
+    if unsafe {
+        ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            sddl.as_ptr(),
+            SDDL_REVISION_1,
+            &mut descriptor,
+            ptr::null_mut(),
+        )
+    } == 0
+    {
+        return Err(std::io::Error::last_os_error());
+    }
+    let attributes = SECURITY_ATTRIBUTES {
+        nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
+        lpSecurityDescriptor: descriptor,
+        bInheritHandle: 0,
+    };
+    let handle = unsafe {
+        CreateFileW(
+            wide(path).as_ptr(),
+            GENERIC_READ | GENERIC_WRITE,
+            0,
+            &attributes,
+            CREATE_NEW,
+            FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT,
+            ptr::null_mut(),
+        )
+    };
+    let error = std::io::Error::last_os_error();
+    unsafe { LocalFree(descriptor) };
+    if handle == INVALID_HANDLE_VALUE {
+        return Err(error);
+    }
+    Ok(unsafe { File::from_raw_handle(handle) })
+}
+
+pub(super) fn open_gate(path: &Path) -> std::io::Result<File> {
+    OpenOptions::new()
+        .read(true)
+        .write(true)
+        .share_mode(0)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path)
+}
+
+pub(super) fn lock_gate(_: &File) -> std::io::Result<()> {
+    // The read/write handle already denies all sharing, including another writer.
+    Ok(())
+}
+
+pub(super) fn publish(source: &Path, destination: &Path, replace: bool) -> std::io::Result<()> {
+    let flags = MOVEFILE_WRITE_THROUGH
+        | if replace {
+            MOVEFILE_REPLACE_EXISTING
+        } else {
+            0
+        };
+    if unsafe { MoveFileExW(wide(source).as_ptr(), wide(destination).as_ptr(), flags) } == 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(())
+}
+
+pub(super) fn sync_directory(_: &File) -> std::io::Result<()> {
+    // publish uses WRITE_THROUGH; Windows does not support the Unix directory
+    // fsync contract through this read-only directory handle.
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pinned_directory_allows_child_publication_and_record_handles_stay_read_only() {
+        use std::io::Write;
+        let f = super::super::tests::Fixture::new();
+        let directory = open(&f.directory, true).unwrap();
+        private(&directory).unwrap();
+        let source = f.directory.join("publication-stage.json");
+        let destination = f.directory.join("published.json");
+        let mut file = create_private(&source).unwrap();
+        file.write_all(b"retained private bytes").unwrap();
+        file.sync_all().unwrap();
+        drop(file);
+        publish(&source, &destination, false).expect("native child publication with pinned parent");
+        assert_eq!(fs::read(&destination).unwrap(), b"retained private bytes");
+        assert!(!source.exists());
+        assert!(
+            fs::rename(&f.directory, f.directory.with_file_name("moved-store")).is_err(),
+            "the open directory must still deny delete/rename sharing"
+        );
+        let record = open(&destination, false).unwrap();
+        private(&record).unwrap();
+        assert!(
+            OpenOptions::new().write(true).open(&destination).is_err(),
+            "the record handle must still exclude write sharing"
+        );
+        assert!(
+            fs::rename(&destination, &source).is_err(),
+            "the record handle must still exclude delete/rename sharing"
+        );
+        assert_eq!(fs::read(&destination).unwrap(), b"retained private bytes");
+        drop(record);
+        drop(directory);
+    }
 }

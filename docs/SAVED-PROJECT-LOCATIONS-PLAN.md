@@ -168,8 +168,10 @@ owned by this account or root; other writable ancestors are refused except
 root-owned sticky directories. The file is opened without following its final
 link and in nonblocking mode, so a FIFO cannot stall the reader. Windows requires
 a non-administrator token, current-account ownership, a checked DACL, ordinary
-directories without reparse points and a singly linked record. Its handles deny
-concurrent write/delete sharing. Trusted system/administrator access is retained;
+directories without reparse points and a singly linked record. Record handles
+deny concurrent write/delete sharing. Directory handles permit write sharing for
+child-file publication while still denying deletion or rename of the directory.
+Trusted system/administrator access is retained;
 foreign read/write grants on private storage are refused. Ancestor checks retain
 the system servicing identity without granting it ownership of a user's record.
 
@@ -191,6 +193,71 @@ and supported Mint ownership remain required native evidence. A managed local
 workspace with foreign-owned namespace ancestors is intentionally refused; do
 not relax the production owner checks to make such a fixture pass. Secure writes,
 shared consumers and the connected UI remain open implementation work.
+
+## Internal preference-save foundation
+
+The [persistence layer](../coordination/src/project_references/store/persistence.rs)
+adds explicit, ordinary-account writes to an **existing** private store. It adds
+no GUI command, folder installation, storage-directory provisioning or shared
+consumer behavior. Do not expose Save until the remaining native folder review,
+fixed storage location and validation/Open/setup integration are complete.
+
+Read-only review captures the storage-directory generation and current record
+fingerprint, or a confirmed absent record. The native-owned review cannot be
+deserialized or cloned. Dropping it changes nothing. Invalid or unavailable
+storage cannot become an empty review. Saving consumes the review after the
+explicit user decision; the caller must separately check the reviewed folders.
+This context grants no package, interruption, project-write or execution authority.
+
+Before writing, check the strict payload and exact next revision. Revision 1 is
+required for first use; later saves increment by one. Exhaustion needs review,
+not wraparound or reset. A changed record or replaced directory invalidates the
+review even when its bytes and revision are identical to the earlier record.
+
+All SDE preference writers must use the same private `save.gate`. Unix uses a
+nonblocking advisory lock; Windows uses an exclusive read/write handle. A busy,
+linked, foreign-owned or otherwise unsafe gate is refused, without repair.
+Recheck the review under that gate and immediately before publication. This
+coordinates cooperating SDE processes; it is not an atomic compare-and-swap
+against arbitrary programs that ignore the gate and edit user-owned files.
+
+Write a unique private staging file in the same directory, sync it, close its
+write handle, and check its object identity and exact bytes. Windows can finalize
+write timestamps when the write handle closes, so a pre-close timestamp alone
+cannot identify the completed stage. Publish by a single native rename; first
+use forbids replacing an unexpected existing record. Unix syncs the directory;
+Windows requests write-through replacement. No project folder or Git data changes.
+
+The API distinguishes outcomes that the future in-place workflow must explain:
+
+| Outcome | Required handling |
+| --- | --- |
+| Refused or failed before publication | Keep the previous reference. Show a useful access, busy or fresh-review action. |
+| Committed and read back | The reference was saved. Automatically run the permitted project checks; this is not readiness. |
+| Committed but read-back unavailable/different | Keep the saved-choice result distinct from the failed follow-up. Offer an in-place recheck/access review. |
+| Publication succeeded but durability check failed | Explain uncertainty and inspect the current reference before another review. Do not roll back or retry automatically. |
+
+Cleanup removes only the writer's still-identical completed staging object.
+Partial writes or unknown/replaced staging paths remain private evidence; there
+is no broad temporary-file sweep or deletion of another process's files. The
+private gate is coordination metadata, never a machine-operation permission.
+
+Ten new cases cover review/Cancel, private first-save/update, role refusal,
+invalid payloads/revisions, identical-record and directory replacements, busy and
+unsafe gates, competing reviews, failed publication, post-commit uncertainty and
+revision exhaustion. Native Windows/Linux execution is required. Protected/root
+fixtures test file mechanics separately from the public ordinary-account guard;
+the managed local namespace's foreign-owned ancestors are still refused.
+
+Windows publication retains its pinned directory handle throughout saving.
+Directory write sharing is required for child publication, and is separate from
+an ACL grant: it gives no additional account permission. The directory's owner,
+DACL, reparse-point and identity checks remain required, as do the exclusive Save
+gate and read-only record handles. A native regression test requires successful
+child publication while the parent remains pinned, refused parent-directory
+rename, and refused write/rename access through an open record handle. Native
+execution must confirm the publication fix; cross-compilation alone cannot.
+See Microsoft's [CreateFile sharing rules](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilew).
 
 ## Identity and requirement policy
 
