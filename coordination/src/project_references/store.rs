@@ -2,6 +2,7 @@
 //! observe creates/repairs nothing and grants no operation authority. Explicit
 //! preference writes are isolated in persistence; no GUI Save is exposed here.
 pub mod persistence;
+pub mod preferences;
 use super::{decode, Platform, References, MAX_BYTES};
 use sha2::{Digest, Sha256};
 use std::{
@@ -190,6 +191,19 @@ mod platform {
             return Err(Unavailable::Storage);
         }
         Ok(())
+    }
+
+    pub(super) fn account_directory(file: &File) -> Result<(), Unavailable> {
+        let m = file.metadata().map_err(|_| Unavailable::Storage)?;
+        if !m.is_dir() || m.uid() != unsafe { libc::geteuid() } || m.mode() & 0o022 != 0 {
+            return Err(Unavailable::Storage);
+        }
+        Ok(())
+    }
+
+    pub(super) fn create_private_directory(path: &Path) -> std::io::Result<()> {
+        use std::os::unix::fs::DirBuilderExt;
+        fs::DirBuilder::new().mode(0o700).create(path)
     }
     pub(super) fn identity(file: &File) -> Result<String, Unavailable> {
         let m = file.metadata().map_err(|_| Unavailable::Storage)?;

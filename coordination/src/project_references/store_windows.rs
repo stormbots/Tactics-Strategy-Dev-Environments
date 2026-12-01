@@ -74,7 +74,14 @@ fn equal(a: PSID, b: PSID) -> bool {
     !a.is_null() && !b.is_null() && unsafe { EqualSid(a, b) != 0 }
 }
 
-fn security(file: &File, private: bool) -> Result<(), Unavailable> {
+#[derive(Clone, Copy)]
+enum Protection {
+    Ancestor,
+    AccountDirectory,
+    Private,
+}
+
+fn security(file: &File, protection: Protection) -> Result<(), Unavailable> {
     let user = user()?;
     let user_sid = unsafe { (*user.as_ptr().cast::<TOKEN_USER>()).User.Sid };
     let system = sid(WinLocalSystemSid)?;
@@ -114,10 +121,9 @@ fn security(file: &File, private: bool) -> Result<(), Unavailable> {
             return Err(Unavailable::Storage);
         }
         let trusted_parent = |value| trusted(value) || equal(value, servicing);
-        let owner_ok = if private {
-            equal(owner, user_sid)
-        } else {
-            trusted_parent(owner)
+        let owner_ok = match protection {
+            Protection::Ancestor => trusted_parent(owner),
+            _ => equal(owner, user_sid),
         };
         // Make a separate result so the allocated SID is freed on every refusal.
         let result = (|| {
@@ -130,13 +136,13 @@ fn security(file: &File, private: bool) -> Result<(), Unavailable> {
                 | FILE_DELETE_CHILD
                 | GENERIC_WRITE
                 | GENERIC_ALL
-                | if private {
-                    FILE_WRITE_DATA
-                        | FILE_APPEND_DATA
-                        | FILE_WRITE_EA
-                        | FILE_WRITE_ATTRIBUTES
-                        | FILE_READ_DATA
-                        | GENERIC_READ
+                | if !matches!(protection, Protection::Ancestor) {
+                    FILE_WRITE_DATA | FILE_APPEND_DATA | FILE_WRITE_EA | FILE_WRITE_ATTRIBUTES
+                } else {
+                    0
+                }
+                | if matches!(protection, Protection::Private) {
+                    FILE_READ_DATA | GENERIC_READ
                 } else {
                     0
                 };
@@ -154,10 +160,9 @@ fn security(file: &File, private: bool) -> Result<(), Unavailable> {
                 }
                 let allow = unsafe { &*ace.cast::<ACCESS_ALLOWED_ACE>() };
                 let trustee = ptr::addr_of!(allow.SidStart) as PSID;
-                let allowed = if private {
-                    trusted(trustee)
-                } else {
-                    trusted_parent(trustee)
+                let allowed = match protection {
+                    Protection::Ancestor => trusted_parent(trustee),
+                    _ => trusted(trustee),
                 };
                 if allow.Mask & relevant != 0 && !allowed {
                     return Err(Unavailable::Storage);
@@ -178,7 +183,7 @@ pub(super) fn linked(metadata: &Metadata) -> bool {
 
 pub(super) fn parent(path: &Path, _: &Metadata) -> Result<(), Unavailable> {
     let file = open(path, true).map_err(|_| Unavailable::Storage)?;
-    security(&file, false)
+    security(&file, Protection::Ancestor)
 }
 
 pub(super) fn open(path: &Path, directory: bool) -> std::io::Result<File> {
@@ -215,7 +220,14 @@ pub(super) fn private(file: &File) -> Result<(), Unavailable> {
     if info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY == 0 && info.nNumberOfLinks != 1 {
         return Err(Unavailable::Storage);
     }
-    security(file, true)
+    security(file, Protection::Private)
+}
+
+pub(super) fn account_directory(file: &File) -> Result<(), Unavailable> {
+    if info(file)?.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY == 0 {
+        return Err(Unavailable::Storage);
+    }
+    security(file, Protection::AccountDirectory)
 }
 
 pub(super) fn identity(file: &File) -> Result<String, Unavailable> {
@@ -254,7 +266,9 @@ pub(super) fn object_identity(file: &File) -> Result<String, Unavailable> {
     ))
 }
 
-pub(super) fn create_private(path: &Path) -> std::io::Result<File> {
+fn with_private_attributes<T>(
+    action: impl FnOnce(&SECURITY_ATTRIBUTES) -> std::io::Result<T>,
+) -> std::io::Result<T> {
     let user = user().map_err(|_| std::io::ErrorKind::PermissionDenied)?;
     let user_sid = unsafe { (*user.as_ptr().cast::<TOKEN_USER>()).User.Sid };
     let mut raw_sid = ptr::null_mut();
@@ -286,23 +300,38 @@ pub(super) fn create_private(path: &Path) -> std::io::Result<File> {
         lpSecurityDescriptor: descriptor,
         bInheritHandle: 0,
     };
-    let handle = unsafe {
-        CreateFileW(
-            wide(path).as_ptr(),
-            GENERIC_READ | GENERIC_WRITE,
-            0,
-            &attributes,
-            CREATE_NEW,
-            FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT,
-            ptr::null_mut(),
-        )
-    };
-    let error = std::io::Error::last_os_error();
+    let result = action(&attributes);
     unsafe { LocalFree(descriptor) };
-    if handle == INVALID_HANDLE_VALUE {
-        return Err(error);
-    }
-    Ok(unsafe { File::from_raw_handle(handle) })
+    result
+}
+
+pub(super) fn create_private(path: &Path) -> std::io::Result<File> {
+    with_private_attributes(|attributes| {
+        let handle = unsafe {
+            CreateFileW(
+                wide(path).as_ptr(),
+                GENERIC_READ | GENERIC_WRITE,
+                0,
+                attributes,
+                CREATE_NEW,
+                FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT,
+                ptr::null_mut(),
+            )
+        };
+        if handle == INVALID_HANDLE_VALUE {
+            return Err(std::io::Error::last_os_error());
+        }
+        Ok(unsafe { File::from_raw_handle(handle) })
+    })
+}
+
+pub(super) fn create_private_directory(path: &Path) -> std::io::Result<()> {
+    with_private_attributes(|attributes| {
+        if unsafe { CreateDirectoryW(wide(path).as_ptr(), attributes) } == 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+        Ok(())
+    })
 }
 
 pub(super) fn open_gate(path: &Path) -> std::io::Result<File> {

@@ -59,7 +59,7 @@ fn require_normal_user() -> Result<(), SaveError> {
     }
 }
 
-fn review_existing(directory: &Path) -> Result<Review, SaveError> {
+pub(super) fn review_existing(directory: &Path) -> Result<Review, SaveError> {
     let before = directory_identity(directory).map_err(|_| SaveError::Storage)?;
     let observation = read_existing(directory).map_err(|_| SaveError::Storage)?;
     if before != directory_identity(directory).map_err(|_| SaveError::Storage)? {
@@ -175,7 +175,7 @@ impl Drop for Pending {
     }
 }
 
-fn save_existing(review: Review, bytes: &[u8]) -> Result<SaveOutcome, SaveError> {
+pub(super) fn save_existing(review: Review, bytes: &[u8]) -> Result<SaveOutcome, SaveError> {
     commit(review, bytes, platform::publish, platform::sync_directory)
 }
 

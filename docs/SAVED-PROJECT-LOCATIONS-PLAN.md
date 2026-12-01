@@ -259,6 +259,62 @@ rename, and refused write/rename access through an open record handle. Native
 execution must confirm the publication fix; cross-compilation alone cannot.
 See Microsoft's [CreateFile sharing rules](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilew).
 
+## Fixed local path and first use
+
+The [preference facade](../coordination/src/project_references/store/preferences.rs)
+uses the fixed relative path `project-locations/references.json`. All consumers
+must use this contract; do not maintain independent browser or script roots.
+Native code resolves the account's **local** application-data base for SDE's
+existing identifier, `org.skyviewrobotics.devsetup`. With the standard OS roots,
+the resulting paths are:
+
+- Windows: `%LOCALAPPDATA%\org.skyviewrobotics.devsetup\project-locations\references.json`.
+- Mint: `${XDG_DATA_HOME:-$HOME/.local/share}/org.skyviewrobotics.devsetup/project-locations/references.json`.
+
+These spellings explain the location; they are not instructions to expand shell
+commands or trust an arbitrary Windows environment override. Native callers must
+use the account's OS local-data resolver, verify the resulting existing base,
+and pass it as literal data. Do not use roaming storage for machine-local folder
+paths. Never accept the base from IPC, project files or a preference record.
+The facade does not yet connect application commands or script consumers.
+
+The application-data base must already exist, be owned by this account and deny
+foreign modification. It can allow read-only access; the preference child must
+be private. Native bootstrap must establish that fixed base separately when it
+is genuinely absent. The facade never creates or repairs an OS/application base,
+changes its permissions, or treats an unavailable base as first use.
+
+Read-only observation returns **Not saved** only after checking the base and
+confirming the fixed child or its record is absent. Access refusal, unknown
+ownership, links, malformed records and unsupported layouts remain
+**Unavailable**. A default location is still only a proposal, never a readiness
+pass or authorization to clone. Merely reading or reviewing creates no folder,
+record or gate. Cancel changes nothing.
+
+An explicit save consumes a native-owned review of the base generation and the
+existing record, or confirmed first use. Validate the payload and revision before
+creating anything. First use creates exactly one private child with current-user
+ownership, using mode 0700 on Mint and a protected current-user/system/admin DACL
+on Windows. Never create recursively or adopt a child that appeared after review;
+that is a conflict needing fresh review. Existing children still require all
+strict record and Save-gate checks. Subsequent reads and updates resolve the same
+fixed path. If creation succeeds but later saving fails, retain the private child
+for inspection rather than deleting potentially new evidence or another save.
+
+Parent generation and permission checks remain required. A changed base before
+saving is a conflict; uncertainty after record publication stays a post-commit
+outcome, with no rollback or automatic retry. First-use directory durability is
+checked as well as record durability. This preference context never grants
+authority over packages, projects or interruption acknowledgment.
+
+Eight new cases cover read/review/Cancel without provisioning, unavailable bases,
+invalid existing stores, private first-save/update under a readable base,
+invalid payloads without creation, competing first-use reviews, replaced bases,
+unsafe child permissions and public elevation refusal. Native execution remains
+required; the local workspace's foreign-owned namespace restriction is unchanged.
+Shared validation/Open/setup resolution, bootstrap base creation, fresh folder
+inspection and the connected UI remain open. Expose no Save before those are ready.
+
 ## Identity and requirement policy
 
 Extend read-only observations only as needed to show bounded repository/worktree
