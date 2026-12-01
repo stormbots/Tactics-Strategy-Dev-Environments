@@ -185,7 +185,10 @@ pub(super) fn open(path: &Path, directory: bool) -> std::io::Result<File> {
     let mut options = OpenOptions::new();
     options
         .access_mode(FILE_GENERIC_READ)
-        .share_mode(FILE_SHARE_READ)
+        // Child publication can require write access to its parent directory.
+        // Keep the directory pinned against deletion/rename, while record
+        // handles still exclude both write and delete sharing.
+        .share_mode(FILE_SHARE_READ | if directory { FILE_SHARE_WRITE } else { 0 })
         .custom_flags(
             FILE_FLAG_OPEN_REPARSE_POINT
                 | if directory {
@@ -333,4 +336,43 @@ pub(super) fn sync_directory(_: &File) -> std::io::Result<()> {
     // publish uses WRITE_THROUGH; Windows does not support the Unix directory
     // fsync contract through this read-only directory handle.
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pinned_directory_allows_child_publication_and_record_handles_stay_read_only() {
+        use std::io::Write;
+        let f = super::super::tests::Fixture::new();
+        let directory = open(&f.directory, true).unwrap();
+        private(&directory).unwrap();
+        let source = f.directory.join("publication-stage.json");
+        let destination = f.directory.join("published.json");
+        let mut file = create_private(&source).unwrap();
+        file.write_all(b"retained private bytes").unwrap();
+        file.sync_all().unwrap();
+        drop(file);
+        publish(&source, &destination, false).expect("native child publication with pinned parent");
+        assert_eq!(fs::read(&destination).unwrap(), b"retained private bytes");
+        assert!(!source.exists());
+        assert!(
+            fs::rename(&f.directory, f.directory.with_file_name("moved-store")).is_err(),
+            "the open directory must still deny delete/rename sharing"
+        );
+        let record = open(&destination, false).unwrap();
+        private(&record).unwrap();
+        assert!(
+            OpenOptions::new().write(true).open(&destination).is_err(),
+            "the record handle must still exclude write sharing"
+        );
+        assert!(
+            fs::rename(&destination, &source).is_err(),
+            "the record handle must still exclude delete/rename sharing"
+        );
+        assert_eq!(fs::read(&destination).unwrap(), b"retained private bytes");
+        drop(record);
+        drop(directory);
+    }
 }

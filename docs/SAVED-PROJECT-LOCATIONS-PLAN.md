@@ -168,8 +168,10 @@ owned by this account or root; other writable ancestors are refused except
 root-owned sticky directories. The file is opened without following its final
 link and in nonblocking mode, so a FIFO cannot stall the reader. Windows requires
 a non-administrator token, current-account ownership, a checked DACL, ordinary
-directories without reparse points and a singly linked record. Its handles deny
-concurrent write/delete sharing. Trusted system/administrator access is retained;
+directories without reparse points and a singly linked record. Record handles
+deny concurrent write/delete sharing. Directory handles permit write sharing for
+child-file publication while still denying deletion or rename of the directory.
+Trusted system/administrator access is retained;
 foreign read/write grants on private storage are refused. Ancestor checks retain
 the system servicing identity without granting it ownership of a user's record.
 
@@ -246,6 +248,16 @@ unsafe gates, competing reviews, failed publication, post-commit uncertainty and
 revision exhaustion. Native Windows/Linux execution is required. Protected/root
 fixtures test file mechanics separately from the public ordinary-account guard;
 the managed local namespace's foreign-owned ancestors are still refused.
+
+Windows publication retains its pinned directory handle throughout saving.
+Directory write sharing is required for child publication, and is separate from
+an ACL grant: it gives no additional account permission. The directory's owner,
+DACL, reparse-point and identity checks remain required, as do the exclusive Save
+gate and read-only record handles. A native regression test requires successful
+child publication while the parent remains pinned, refused parent-directory
+rename, and refused write/rename access through an open record handle. Native
+execution must confirm the publication fix; cross-compilation alone cannot.
+See Microsoft's [CreateFile sharing rules](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilew).
 
 ## Identity and requirement policy
 

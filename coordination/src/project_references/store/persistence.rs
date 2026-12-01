@@ -468,11 +468,19 @@ mod tests {
         let original = f.bytes();
         f.write(&original);
         let context = review_existing(&f.directory).unwrap();
+        let attempted = std::cell::Cell::new(false);
         let result = commit(
             context,
             &revision(&f, 2),
-            |_, _, _| Err(std::io::ErrorKind::PermissionDenied.into()),
+            |_, _, _| {
+                attempted.set(true);
+                Err(std::io::ErrorKind::PermissionDenied.into())
+            },
             platform::sync_directory,
+        );
+        assert!(
+            attempted.get(),
+            "the injected publication failure must actually be reached"
         );
         assert!(matches!(result, Err(SaveError::Write)));
         assert_eq!(fs::read(f.directory.join(FILE_NAME)).unwrap(), original);
