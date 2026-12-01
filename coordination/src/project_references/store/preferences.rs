@@ -41,7 +41,7 @@ impl Review {
     }
 }
 
-fn account_directory_identity(path: &Path) -> Result<String, Unavailable> {
+pub(super) fn account_directory_identity(path: &Path) -> Result<String, Unavailable> {
     ancestors(path)?;
     let file = platform::open(path, true).map_err(|_| Unavailable::Storage)?;
     platform::account_directory(&file)?;
@@ -74,7 +74,7 @@ pub fn observe(app_data: &Path) -> State {
     observe_existing(app_data)
 }
 
-fn observe_existing(app_data: &Path) -> State {
+pub(super) fn observe_existing(app_data: &Path) -> State {
     match existing(app_data) {
         Ok(None | Some(Observation::Absent)) => State::NotSaved,
         Ok(Some(Observation::Saved(snapshot))) => State::Saved(snapshot),
@@ -90,7 +90,7 @@ pub fn review(app_data: &Path) -> Result<Review, SaveError> {
     review_existing(app_data)
 }
 
-fn review_existing(app_data: &Path) -> Result<Review, SaveError> {
+pub(super) fn review_existing(app_data: &Path) -> Result<Review, SaveError> {
     let parent_identity = account_directory_identity(app_data).map_err(|_| SaveError::Storage)?;
     let basis = match existing(app_data).map_err(|_| SaveError::Storage)? {
         None => Basis::FirstUse,
@@ -117,7 +117,7 @@ pub fn save(review: Review, bytes: &[u8]) -> Result<SaveOutcome, SaveError> {
     save_existing(review, bytes)
 }
 
-fn save_existing(review: Review, bytes: &[u8]) -> Result<SaveOutcome, SaveError> {
+pub(super) fn save_existing(review: Review, bytes: &[u8]) -> Result<SaveOutcome, SaveError> {
     let record = decode(bytes, current_platform()).map_err(|_| SaveError::InvalidRecord)?;
     if record.revision() != review.next_revision() {
         return Err(SaveError::Conflict);

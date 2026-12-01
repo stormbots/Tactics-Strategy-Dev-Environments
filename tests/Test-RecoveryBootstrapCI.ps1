@@ -35,6 +35,30 @@ try {
     # A package hook invoked by a live updater must not deadlock/fail its own
     # supervisor, change gate identity, or publish live work as an interruption.
     $operation = [IO.File]::Open((Join-Path $root 'operations.gate'), 'Open', 'Read', 'None')
+    # This read-only command must respond before GUI/session gates while the
+    # supervisor holds operations.gate. Administrator input gets no user path.
+    $cliOutput = Join-Path $env:RUNNER_TEMP 'project-preferences-cli.json'
+    $cliError = Join-Path $env:RUNNER_TEMP 'project-preferences-cli.stderr'
+    # These are only read-only diagnostic children. No installer, package hook
+    # or native maintenance process receives a timeout or termination policy.
+    $cli = Start-Process -FilePath $app -ArgumentList '--project-preferences-json' -PassThru -RedirectStandardOutput $cliOutput -RedirectStandardError $cliError
+    try {
+        if (-not $cli.WaitForExit(10000)) { $cli.Kill(); throw 'Read-only preference diagnostic did not exit.' }
+        if ($cli.ExitCode -ne 75) { throw "Unexpected preference observation exit: $($cli.ExitCode)" }
+    } finally { $cli.Dispose() }
+    $observed = Get-Content -LiteralPath $cliOutput -Raw | ConvertFrom-Json
+    if ($observed.schema -ne 1 -or $observed.status -cne 'unavailable' -or $observed.source -cne 'unavailable' -or
+        $observed.reason -cne 'normalUserRequired' -or $null -ne $observed.workspace -or $null -ne $observed.revision -or
+        $null -ne $observed.fingerprint -or @($observed.projects).Count -ne 0 -or @($observed.PSObject.Properties).Count -ne 8) {
+        throw 'Elevated CLI exposed a path or returned an invalid observation.'
+    }
+    $invalid = Start-Process -FilePath $app -ArgumentList '--project-preferences-json','not-an-approved-path' -PassThru -RedirectStandardOutput $cliOutput -RedirectStandardError $cliError
+    try {
+        if (-not $invalid.WaitForExit(10000)) { $invalid.Kill(); throw 'Invalid read-only diagnostic did not exit.' }
+        if ($invalid.ExitCode -ne 64 -or (Get-Item -LiteralPath $cliOutput).Length -ne 0) { throw 'CLI accepted an extra path argument.' }
+    } finally { $invalid.Dispose() }
+    Assert-OriginalJournal
+    Write-Output 'SDE_PROJECT_PREFERENCES_CLI_READONLY_WINDOWS_OK'
     Invoke-InstalledInitialization
     foreach ($name in $metadata) {
         if (Test-Path -LiteralPath (Join-Path $root $name)) { throw 'Live transaction was published as an interruption.' }

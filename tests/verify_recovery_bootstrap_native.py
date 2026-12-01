@@ -46,6 +46,20 @@ def main(package):
     # succeed without publishing live work or replacing the held gate inode.
     with (ROOT / 'operations.gate').open('rb') as gate:
         fcntl.flock(gate, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        # The installed read-only command must respond before GUI/session gates,
+        # even while this supervisor owns the operation gate. Root gets no path.
+        observed = subprocess.run([APP, '--project-preferences-json'], capture_output=True,
+                                  text=True, timeout=10, check=False)
+        assert observed.returncode == 75, observed.stderr
+        value = json.loads(observed.stdout)
+        assert value == dict(schema=1, status='unavailable', source='unavailable',
+                             reason='normalUserRequired', revision=None, fingerprint=None,
+                             workspace=None, projects=[]), value
+        invalid = subprocess.run([APP, '--project-preferences-json', 'not-an-approved-path'],
+                                 capture_output=True, text=True, timeout=10, check=False)
+        assert invalid.returncode == 64 and not invalid.stdout
+        original()
+        print('SDE_PROJECT_PREFERENCES_CLI_READONLY_LINUX_OK', flush=True)
         subprocess.run([APP, '--coordination-init'], check=True)
         assert all(not (ROOT / name).exists() for name in METADATA)
         assert (ROOT / 'operations.gate').stat().st_ino == os.fstat(gate.fileno()).st_ino
