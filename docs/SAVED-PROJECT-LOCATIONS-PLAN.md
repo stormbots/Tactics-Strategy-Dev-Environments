@@ -191,8 +191,9 @@ junction/ACL handling. The production ordinary-account guard is tested separatel
 from low-level file fixtures on privileged CI hosts. Actual Windows execution
 and supported Mint ownership remain required native evidence. A managed local
 workspace with foreign-owned namespace ancestors is intentionally refused; do
-not relax the production owner checks to make such a fixture pass. Secure writes,
-shared consumers and the connected UI remain open implementation work.
+not relax the production owner checks to make such a fixture pass. The persistence
+and native-account layers below implement writes and bootstrap; shared consumers
+and the connected UI remain open implementation work.
 
 ## Internal preference-save foundation
 
@@ -280,8 +281,8 @@ The facade does not yet connect application commands or script consumers.
 
 The application-data base must already exist, be owned by this account and deny
 foreign modification. It can allow read-only access; the preference child must
-be private. Native bootstrap must establish that fixed base separately when it
-is genuinely absent. The facade never creates or repairs an OS/application base,
+be private. The native-account layer below establishes that fixed base separately
+when it is genuinely absent. This low-level facade never creates or repairs an OS/application base,
 changes its permissions, or treats an unavailable base as first use.
 
 Read-only observation returns **Not saved** only after checking the base and
@@ -312,8 +313,9 @@ invalid existing stores, private first-save/update under a readable base,
 invalid payloads without creation, competing first-use reviews, replaced bases,
 unsafe child permissions and public elevation refusal. Native execution remains
 required; the local workspace's foreign-owned namespace restriction is unchanged.
-Shared validation/Open/setup resolution, bootstrap base creation, fresh folder
-inspection and the connected UI remain open. Expose no Save before those are ready.
+The native-account layer below adds base bootstrap. Shared validation/Open/setup
+resolution, fresh folder inspection and the connected UI remain open. Expose no
+Save before those are ready.
 
 ## Native account resolver, bootstrap and read-only command
 
