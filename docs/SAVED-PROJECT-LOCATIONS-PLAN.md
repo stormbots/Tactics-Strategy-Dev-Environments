@@ -5,13 +5,14 @@ The owner approved this workflow. Implementation is authorized; this contract
 requires no new design-approval pause. Source reviewed: main
 `4f3aa40d22fec43a2a88059417c18c8ee29d524d`, whose
 [full exact-main CI passed](https://github.com/stormbots/Tactics-Strategy-Dev-Environments/actions/runs/45709011070).
-This reference adds no application action, saved preference or native permission.
+Implementation checkpoints below distinguish completed consumers from remaining work.
 
 ## The problem to solve together
 
-Current [validation](../linux/Validate-SkyviewStudentDev.sh),
-[Open workspace](../installer/src-tauri/src/main.rs), and
-[profile setup](../linux/Configure-SkyviewUser.sh) use independent default paths.
+[Validation](../linux/Validate-SkyviewStudentDev.sh) and
+[profile setup](../linux/Configure-SkyviewUser.sh) still use independent default
+paths. [Open workspace](../installer/src-tauri/src/main.rs) now uses the native
+preference source, as described in the Open consumer checkpoint below.
 Windows [repository setup](../windows/chocolatey/tools/Setup-SkyviewRepositories.ps1)
 also defaults to `C:\Development`. A Save button alone would leave some consumers
 using the old location and could permit a second clone there.
@@ -145,7 +146,8 @@ The [file observer](../coordination/src/project_references/store.rs) reads only
 `references.json` inside an existing directory supplied by trusted native code.
 The caller must choose its fixed per-account application storage directory;
 never accept this directory from IPC, project content or a saved preference.
-This foundation is not yet connected to application commands or script consumers.
+The file observer itself grants no application action. The Open consumer below
+uses the native account layer; script consumers remain outstanding.
 It adds no Save, provisioning, repair or default-location behavior.
 
 The public observer requires an ordinary account. It distinguishes:
@@ -192,8 +194,9 @@ from low-level file fixtures on privileged CI hosts. Actual Windows execution
 and supported Mint ownership remain required native evidence. A managed local
 workspace with foreign-owned namespace ancestors is intentionally refused; do
 not relax the production owner checks to make such a fixture pass. The persistence
-and native-account layers below implement writes and bootstrap; shared consumers
-and the connected UI remain open implementation work.
+and native-account layers below implement writes and bootstrap. Validation/setup
+consumers and the connected Save UI remain open implementation work. The Open
+consumer is described below.
 
 ## Internal preference-save foundation
 
@@ -277,7 +280,8 @@ commands or trust an arbitrary Windows environment override. Native callers must
 use the account's OS local-data resolver, verify the resulting existing base,
 and pass it as literal data. Do not use roaming storage for machine-local folder
 paths. Never accept the base from IPC, project files or a preference record.
-The facade does not yet connect application commands or script consumers.
+The facade itself grants no application action. Native Open now consumes it
+through the account resolver; validation/setup script integration remains open.
 
 The application-data base must already exist, be owned by this account and deny
 foreign modification. It can allow read-only access; the preference child must
@@ -390,6 +394,48 @@ and actual standard-user workflow evidence before Save is exposed.
 
 References: [Windows known folders](https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/nf-shlobj_core-shgetknownfolderpath)
 and [XDG base directories](https://specifications.freedesktop.org/basedir-spec/latest/).
+
+## Open workspace consumer
+
+The existing Open workspace action now resolves this account's native preference
+source for every request. A confirmed **Not saved** result proposes the original
+platform default. A **Saved** result selects its explicit workspace. An
+**Unavailable** result stops the request; it never chooses the old default.
+The CLI and Open share the same native default resolver and stored observations.
+No new path, account or storage-root argument is accepted from the frontend.
+
+Before opening, native code verifies that the literal path and its ancestors are
+plain directories, checks read access, and captures folder identity with an open
+handle. A workspace container need not be a Git repository. Read-only Open does
+not require ownership or write access: this preserves support for an accessible,
+system-created `C:\Development`. This check grants no permission to Save a new
+choice, modify that folder, install software or clone a project.
+
+Immediately before starting the fixed operating-system file browser, re-read the
+native source and compare its fingerprint, selected path, account roots and folder
+identity. Hold the reviewed folder handle through launch. Windows prevents rename
+of that directory while the handle is held. Unix handles do not prevent rename;
+the final comparison detects replacement before handoff, but the file browser
+accepts a path and cannot guarantee unchanged identity after handoff. This
+read-only boundary must not be reused as a modifying-operation snapshot.
+
+Disconnected folders, unreadable storage, invalid records, replaced directories,
+changed preferences, unsupported links and denied access leave the choice and
+student files unchanged. The action reports a useful access/retry message instead
+of recommending installation or silently creating another folder. Starting the
+file browser is not a readiness result or proof that it displayed the folder.
+
+Native cases cover confirmed defaults without provisioning, saved locations with
+spaces and Unicode, unchanged project/record bytes, absent folders and ordinary
+files, denied access and links, changed revisions/account roots, Unix replacement,
+Windows pinning, and elevated-account refusal. These tests need the native CI
+filesystem for store integration; this managed workspace correctly refuses its
+foreign-owned filesystem ancestors. The independent read-only folder probes run
+locally without relaxing the preference-store policy.
+
+Validation and setup still need the common reference and approved operation
+context. Save remains unavailable in the UI until those consumers are safe. This
+increment does not complete the connected location workflow or its UAT criteria.
 
 ## Identity and requirement policy
 
