@@ -29,12 +29,55 @@ function Invoke-InstalledInitialization {
     $process = Start-Process -FilePath $app -ArgumentList '--coordination-init' -Wait -PassThru
     try { if ($process.ExitCode -ne 0) { throw 'Installed recovery initialization failed.' } } finally { $process.Dispose() }
 }
+function Invoke-ReadOnlyPreferenceDiagnostic([string]$Arguments) {
+    if ($Arguments -cnotin @('--project-preferences-json','--project-preferences-json not-an-approved-path')) {
+        throw 'Only the two fixed read-only diagnostic invocations are allowed.'
+    }
+    # Own the process handle from Start through ExitCode. Windows PowerShell's
+    # Start-Process -PassThru can lose the code for an already-exited child.
+    $start = New-Object Diagnostics.ProcessStartInfo
+    $start.FileName = $app
+    $start.Arguments = $Arguments
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    $start.StandardOutputEncoding = New-Object Text.UTF8Encoding($false)
+    $start.StandardErrorEncoding = New-Object Text.UTF8Encoding($false)
+    $child = New-Object Diagnostics.Process
+    $child.StartInfo = $start
+    try {
+        if (-not $child.Start()) { throw 'Read-only diagnostic did not start.' }
+        $stdout = $child.StandardOutput.ReadToEndAsync()
+        $stderr = $child.StandardError.ReadToEndAsync()
+        # Only these diagnostic children have deadlines. Installer/package and
+        # maintenance processes retain their original unbounded lifecycle.
+        if (-not $child.WaitForExit(10000)) { $child.Kill(); throw 'Read-only diagnostic did not exit.' }
+        if (-not $stdout.Wait(2000) -or -not $stderr.Wait(2000)) { throw 'Read-only diagnostic streams did not close.' }
+        if ([Text.Encoding]::UTF8.GetByteCount($stdout.Result) -gt 32768) { throw 'Read-only diagnostic exceeded its output bound.' }
+        [pscustomobject]@{ ExitCode = $child.ExitCode; Stdout = $stdout.Result; Stderr = $stderr.Result }
+    } finally { $child.Dispose() }
+}
 $operation = $null
 $succeeded = $false
 try {
     # A package hook invoked by a live updater must not deadlock/fail its own
     # supervisor, change gate identity, or publish live work as an interruption.
     $operation = [IO.File]::Open((Join-Path $root 'operations.gate'), 'Open', 'Read', 'None')
+    # This read-only command must respond before GUI/session gates while the
+    # supervisor holds operations.gate. Administrator input gets no user path.
+    $cli = Invoke-ReadOnlyPreferenceDiagnostic '--project-preferences-json'
+    if ($null -eq $cli.ExitCode -or $cli.ExitCode -ne 75) { throw "Unexpected preference observation exit: $($cli.ExitCode); $($cli.Stderr)" }
+    $observed = $cli.Stdout | ConvertFrom-Json
+    if ($observed.schema -ne 1 -or $observed.status -cne 'unavailable' -or $observed.source -cne 'unavailable' -or
+        $observed.reason -cne 'normalUserRequired' -or $null -ne $observed.workspace -or $null -ne $observed.revision -or
+        $null -ne $observed.fingerprint -or @($observed.projects).Count -ne 0 -or @($observed.PSObject.Properties).Count -ne 8) {
+        throw 'Elevated CLI exposed a path or returned an invalid observation.'
+    }
+    $invalid = Invoke-ReadOnlyPreferenceDiagnostic '--project-preferences-json not-an-approved-path'
+    if ($null -eq $invalid.ExitCode -or $invalid.ExitCode -ne 64 -or $invalid.Stdout.Length -ne 0) { throw 'CLI accepted an extra path argument.' }
+    Assert-OriginalJournal
+    Write-Output 'SDE_PROJECT_PREFERENCES_CLI_READONLY_WINDOWS_OK'
     Invoke-InstalledInitialization
     foreach ($name in $metadata) {
         if (Test-Path -LiteralPath (Join-Path $root $name)) { throw 'Live transaction was published as an interruption.' }

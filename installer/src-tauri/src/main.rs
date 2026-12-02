@@ -501,6 +501,21 @@ async fn open_destination(
     Ok(())
 }
 fn main() {
+    #[cfg(any(windows, target_os = "linux"))]
+    if let Some(result) = sde_coordination::project_references::store::native::cli(
+        &std::env::args_os().skip(1).collect::<Vec<_>>(),
+    ) {
+        match result {
+            Ok(response) => {
+                println!("{}", response.json);
+                std::process::exit(response.exit_code);
+            }
+            Err(message) => {
+                eprintln!("{message}");
+                std::process::exit(64);
+            }
+        }
+    }
     let args: Vec<String> = std::env::args().collect();
     #[cfg(windows)]
     if args.get(1).map(String::as_str) == Some("--supervise-windows-maintenance") {

@@ -191,8 +191,9 @@ junction/ACL handling. The production ordinary-account guard is tested separatel
 from low-level file fixtures on privileged CI hosts. Actual Windows execution
 and supported Mint ownership remain required native evidence. A managed local
 workspace with foreign-owned namespace ancestors is intentionally refused; do
-not relax the production owner checks to make such a fixture pass. Secure writes,
-shared consumers and the connected UI remain open implementation work.
+not relax the production owner checks to make such a fixture pass. The persistence
+and native-account layers below implement writes and bootstrap; shared consumers
+and the connected UI remain open implementation work.
 
 ## Internal preference-save foundation
 
@@ -280,8 +281,8 @@ The facade does not yet connect application commands or script consumers.
 
 The application-data base must already exist, be owned by this account and deny
 foreign modification. It can allow read-only access; the preference child must
-be private. Native bootstrap must establish that fixed base separately when it
-is genuinely absent. The facade never creates or repairs an OS/application base,
+be private. The native-account layer below establishes that fixed base separately
+when it is genuinely absent. This low-level facade never creates or repairs an OS/application base,
 changes its permissions, or treats an unavailable base as first use.
 
 Read-only observation returns **Not saved** only after checking the base and
@@ -312,8 +313,83 @@ invalid existing stores, private first-save/update under a readable base,
 invalid payloads without creation, competing first-use reviews, replaced bases,
 unsafe child permissions and public elevation refusal. Native execution remains
 required; the local workspace's foreign-owned namespace restriction is unchanged.
-Shared validation/Open/setup resolution, bootstrap base creation, fresh folder
-inspection and the connected UI remain open. Expose no Save before those are ready.
+The native-account layer below adds base bootstrap. Shared validation/Open/setup
+resolution, fresh folder inspection and the connected UI remain open. Expose no
+Save before those are ready.
+
+## Native account resolver, bootstrap and read-only command
+
+The [native account layer](../coordination/src/project_references/store/native.rs)
+resolves the current account's storage root. Public entry points take no root,
+account-token or path override. Windows uses `SHGetKnownFolderPath` for the
+current token's Profile and LocalAppData with `KF_FLAG_DONT_VERIFY`; it does not
+create directories or request another user's token. Returned strings are freed
+with `CoTaskMemFree`, including error paths. Linux uses the process's configured
+HOME and XDG data location as literal paths, then verifies filesystem ownership.
+As required by the XDG specification, unset/empty/relative XDG data values use
+`$HOME/.local/share`. An unavailable absolute override is not permission to
+fall back. Redundant trailing separators in Linux OS directory variables are
+removed; dot segments and saved reference paths are never normalized. No process,
+shell expansion, profile script or directory search runs.
+
+The current-account profile and existing local-data anchor must pass the account
+directory checks. If the intended root is absent under the verified profile,
+capture a bounded chain of missing components, including SDE's fixed identifier.
+Reads and review report first use without creating that chain. A missing
+redirected root outside the profile is unavailable; an existing, verified
+redirected root is supported. Unsupported paths, links and denied access remain
+unavailable. At most 16 pending components are accepted.
+
+Only explicit Save can create the reviewed missing chain. Validate the payload
+first; resolve the OS storage target again and refuse a changed target instead
+of silently switching; recheck the native-owned anchor generation; hold/check each directory;
+create private children one at a time without recursion, repair or adoption of
+another creation. Then use the same preference facade and locked persistence
+contract. A changed anchor or competing creation needs fresh review. Keep partial
+private hierarchy as evidence after a failure. Sync the created hierarchy and
+report later uncertainty as post-commit, without rollback or automatic retry.
+This adds no project-write, package or interruption authority, and no Save UI.
+
+The installed application adds a headless read-only command:
+
+```text
+skyview-dev-setup --project-preferences-json
+```
+
+It accepts no path or other arguments and runs before GUI/session initialization.
+Recognized malformed invocations exit 64 with usage text, rather than starting
+the GUI. A valid invocation emits one bounded JSON line, at most 32768 bytes:
+`schema`, `status`, `source`, `reason`, `revision`, `fingerprint`, `workspace` and
+`projects`. Each project has `projectId` and `path`. The schema is 1.
+
+| Status/source | Exit | Interpretation |
+| --- | --- | --- |
+| `notSaved` / `defaultProposal` | 0 | No saved reference was found after verified first-use checks. The workspace is the existing platform default proposal, not proof that the folder exists or is ready. |
+| `saved` / `savedReference` | 0 | Use the explicit saved workspace/bindings and retain revision/fingerprint for fresh native comparison. Inspect the actual folders separately. |
+| `unavailable` / `unavailable` | 75 | Do not choose a default. Workspace/revision/fingerprint are null and projects is empty. Preserve the unresolved access/state finding. |
+
+The fixed reason values are `notSaved`, `saved`, `normalUserRequired`,
+`unsupportedPath`, `storageUnavailable`, `invalidRecord` and `changed`. Exit 0
+means only that a usable preference observation was returned, never that project
+or tool checks passed. Consumers must validate the full schema and status/source
+combination, bound/parse stdout as data, and reject unavailable, malformed or
+inconsistent output without fallback. No invocation writes a reference, creates
+the bootstrap chain, starts maintenance or acknowledges an interruption.
+
+Library cases cover bootstrap without writes, private explicit Save, stale and
+competing reviews, redirected roots, malformed/unavailable projections, bounded
+depth, argument routing, native OS roots and identifier agreement. Existing
+installed Windows/Linux recovery fixtures additionally invoke the real command
+while holding the operation gate, require elevated refusal with no workspace,
+reject extra arguments and retain original journal assertions. Timeouts apply
+only to those diagnostic children, never package/maintenance processes.
+
+This establishes the shared native source for future consumers. Validation,
+Open, reviewed setup and the connected Save/follow-up UI still require integration
+and actual standard-user workflow evidence before Save is exposed.
+
+References: [Windows known folders](https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/nf-shlobj_core-shgetknownfolderpath)
+and [XDG base directories](https://specifications.freedesktop.org/basedir-spec/latest/).
 
 ## Identity and requirement policy
 

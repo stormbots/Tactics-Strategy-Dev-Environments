@@ -1,6 +1,7 @@
 //! Read-only observations of an existing per-account location record.
 //! observe creates/repairs nothing and grants no operation authority. Explicit
 //! preference writes are isolated in persistence; no GUI Save is exposed here.
+pub mod native;
 pub mod persistence;
 pub mod preferences;
 use super::{decode, Platform, References, MAX_BYTES};
