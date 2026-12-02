@@ -10,12 +10,14 @@ use std::{
     path::{Component, PathBuf},
 };
 
+pub mod workspace;
+
 pub const APPLICATION_ID: &str = "org.skyviewrobotics.devsetup";
 pub const CLI_FLAG: &str = "--project-preferences-json";
 const MAX_PENDING_COMPONENTS: usize = 16;
 const MAX_OUTPUT: usize = 32_768;
 
-#[derive(Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct Roots {
     profile: PathBuf,
     local_data: PathBuf,
@@ -384,18 +386,27 @@ fn unavailable(reason: Unavailable) -> Projection {
     }
 }
 
+fn default_workspace(roots: &Roots) -> Result<PathBuf, Unavailable> {
+    let proposed = if cfg!(windows) {
+        PathBuf::from(r"C:\Development")
+    } else {
+        roots.profile.join("Development")
+    };
+    if safe(&proposed) {
+        Ok(proposed)
+    } else {
+        Err(Unavailable::UnsupportedPath)
+    }
+}
+
 fn projection(roots: &Roots) -> Projection {
     match observe_roots(roots) {
         preferences::State::Unavailable(reason) => unavailable(reason),
         preferences::State::NotSaved => {
-            let proposed = if cfg!(windows) {
-                PathBuf::from(r"C:\Development")
-            } else {
-                roots.profile.join("Development")
+            let proposed = match default_workspace(roots) {
+                Ok(path) => path,
+                Err(reason) => return unavailable(reason),
             };
-            if !safe(&proposed) {
-                return unavailable(Unavailable::UnsupportedPath);
-            }
             Projection {
                 schema: 1,
                 status: "notSaved",
@@ -477,7 +488,7 @@ mod tests {
     use super::super::tests::{secure, Fixture};
     use super::*;
 
-    fn fixture_roots(f: &Fixture) -> Roots {
+    pub(super) fn fixture_roots(f: &Fixture) -> Roots {
         let profile = f.directory.clone();
         let local_data = if cfg!(windows) {
             profile.join("AppData").join("Local")
@@ -490,7 +501,7 @@ mod tests {
         }
     }
 
-    fn record_path(roots: &Roots) -> PathBuf {
+    pub(super) fn record_path(roots: &Roots) -> PathBuf {
         roots
             .local_data
             .join(APPLICATION_ID)

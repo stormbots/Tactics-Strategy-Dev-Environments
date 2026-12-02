@@ -450,6 +450,26 @@ async fn open_destination(
     if selection_id.is_some() {
         return Err("This destination does not accept an editor selection.".into());
     }
+    #[cfg(any(windows, target_os = "linux"))]
+    if matches!(destination, Destination::Workspace) {
+        return tauri::async_runtime::spawn_blocking(move || {
+            let reviewed = sde_coordination::project_references::store::native::workspace::review()
+                .map_err(|error| error.to_string())?;
+            #[cfg(windows)]
+            let mut command = std::process::Command::new(r"C:\Windows\explorer.exe");
+            #[cfg(target_os = "linux")]
+            let mut command = std::process::Command::new("/usr/bin/xdg-open");
+            reviewed.recheck().map_err(|error| error.to_string())?;
+            process::hidden(command.arg(reviewed.path()))
+                .spawn()
+                .map_err(|_| {
+                    "SDE could not start the file browser. Try opening your workspace again.".to_string()
+                })?;
+            Ok(())
+        })
+        .await
+        .map_err(|_| "The workspace open request could not finish. Try again.".to_string())?;
+    }
     let url = match destination {
         Destination::Repository => {
             Some("https://github.com/stormbots/Tactics-Strategy-Dev-Environments")
@@ -469,14 +489,9 @@ async fn open_destination(
     }
     let path = match destination {
         Destination::Editor => return Err("Editor discovery is unavailable on this platform.".into()),
-        #[cfg(windows)]
-        Destination::Workspace => PathBuf::from(r"C:\Development"),
-        #[cfg(not(windows))]
-        Destination::Workspace => app
-            .path()
-            .home_dir()
-            .map_err(|e| e.to_string())?
-            .join("Development"),
+        Destination::Workspace => {
+            return Err("Workspace opening is unavailable on this platform.".into())
+        }
         Destination::Logs => app.path().app_log_dir().map_err(|e| e.to_string())?,
         #[cfg(windows)]
         Destination::Maintenance => PathBuf::from(r"C:\ProgramData\SkyviewRobotics\Logs"),
