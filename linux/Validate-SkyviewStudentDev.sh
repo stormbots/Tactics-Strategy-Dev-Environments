@@ -148,10 +148,26 @@ if [[ "${1:-}" == "--check-updates" ]] && command -v gh >/dev/null 2>&1; then
   fi
 fi
 
-if [[ -d "$TARGET_HOME/Development" ]]; then
-  pass "Development workspace exists: $TARGET_HOME/Development"
+PROJECT_REFERENCES="$SCRIPT_DIR/lib/project_references.py"
+[[ -f "$PROJECT_REFERENCES" ]] || PROJECT_REFERENCES="$SKYVIEW_LIB/project_references.py"
+REPO_FILE="$SKYVIEW_ETC/repositories.csv"
+[[ -f "$REPO_FILE" ]] || REPO_FILE="$SCRIPT_DIR/repositories.csv"
+PROJECT_OUTPUT="$(/usr/bin/python3 "$PROJECT_REFERENCES" --validate-config "$REPO_FILE")"
+PROJECT_EXIT=$?
+PROJECT_PASS=0; PROJECT_FAIL=0; PROJECT_VALID=1
+while IFS= read -r project_line; do
+  case "$project_line" in
+    SKYVIEW_EVENT\|validation\|PASS\|*) PROJECT_PASS=$((PROJECT_PASS+1)) ;;
+    SKYVIEW_EVENT\|validation\|FAIL\|*) PROJECT_FAIL=$((PROJECT_FAIL+1)) ;;
+    *) PROJECT_VALID=0 ;;
+  esac
+done <<< "$PROJECT_OUTPUT"
+if [[ "$PROJECT_VALID" -eq 1 && "$((PROJECT_PASS+PROJECT_FAIL))" -gt 0 ]] &&
+   { [[ "$PROJECT_EXIT" -eq 0 && "$PROJECT_FAIL" -eq 0 ]] || [[ "$PROJECT_EXIT" -eq 1 && "$PROJECT_FAIL" -gt 0 ]]; }; then
+  printf '%s\n' "$PROJECT_OUTPUT"
+  PASS_COUNT=$((PASS_COUNT+PROJECT_PASS)); FAIL_COUNT=$((FAIL_COUNT+PROJECT_FAIL))
 else
-  fail "Development workspace missing: $TARGET_HOME/Development"
+  fail "SDE could not finish checking workspace and project locations. Your saved choices have not been changed."
 fi
 
 CODIUM_SETTINGS="${XDG_CONFIG_HOME:-$TARGET_HOME/.config}/VSCodium/User/settings.json"
@@ -212,32 +228,6 @@ else
 fi
 PYCHARM_RECORD="${PYCHARM_OUTPUT%%$'\n'*}"
 PYCHARM_RECORD="${PYCHARM_RECORD#SKYVIEW_EVENT|application|PyCharm|}"
-
-REPO_FILE="$SKYVIEW_ETC/repositories.csv"
-[[ -f "$REPO_FILE" ]] || REPO_FILE="$SCRIPT_DIR/repositories.csv"
-if [[ -f "$REPO_FILE" ]]; then
-  while IFS=, read -r name _url _branch enabled; do
-    name="${name//\r/}"; enabled="${enabled//\r/}"
-    [[ -z "$name" ]] && continue
-    case "${enabled,,}" in
-      1|true|yes|y)
-        PROJECT_HELPER="$SCRIPT_DIR/lib/project_location.py"
-        [[ -f "$PROJECT_HELPER" ]] || PROJECT_HELPER="$SKYVIEW_LIB/project_location.py"
-        PROJECT_OUTPUT="$(/usr/bin/python3 "$PROJECT_HELPER" --validate "$name" "$TARGET_HOME/Development/$name")"
-        PROJECT_EXIT=$?
-        if [[ "$PROJECT_EXIT" -eq 0 && "$PROJECT_OUTPUT" == SKYVIEW_EVENT\|validation\|PASS\|* && "$PROJECT_OUTPUT" != *$'\n'* ]]; then
-          printf '%s\n' "$PROJECT_OUTPUT"
-          PASS_COUNT=$((PASS_COUNT+1))
-        elif [[ "$PROJECT_EXIT" -eq 1 && "$PROJECT_OUTPUT" == SKYVIEW_EVENT\|validation\|FAIL\|* && "$PROJECT_OUTPUT" != *$'\n'* ]]; then
-          printf '%s\n' "$PROJECT_OUTPUT"
-          FAIL_COUNT=$((FAIL_COUNT+1))
-        else
-          fail "SDE could not finish checking the project folder. Review its location and Git access. Your files have not been changed."
-        fi
-        ;;
-    esac
-  done < <(tail -n +2 "$REPO_FILE")
-fi
 
 printf '%s\n' "------------------------------------------------------------"
 TOOL_RECORDS="$SCRIPT_DIR/lib/tool_records.py"

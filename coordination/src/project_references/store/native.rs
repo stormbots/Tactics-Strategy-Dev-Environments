@@ -682,6 +682,53 @@ mod tests {
     }
 
     #[test]
+    fn native_projection_matches_shared_validator_protocol_vectors() {
+        let vectors: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/project-reference-protocol.json"
+        ))
+        .unwrap();
+        for vector in vectors.as_array().unwrap() {
+            let platform = if cfg!(windows) { "windows" } else { "linux" };
+            if vector["platform"] != platform {
+                continue;
+            }
+            let name = vector["name"].as_str().unwrap();
+            let (status, source, reason) = match name {
+                "saved" => ("saved", "savedReference", "saved"),
+                "notSaved" => ("notSaved", "defaultProposal", "notSaved"),
+                "nativeUnavailable" => ("unavailable", "unavailable", "invalidRecord"),
+                _ => continue,
+            };
+            let value: serde_json::Value =
+                serde_json::from_str(vector["text"].as_str().unwrap()).unwrap();
+            let projected = Projection {
+                schema: 1,
+                status,
+                source,
+                reason,
+                revision: value["revision"].as_u64(),
+                fingerprint: value["fingerprint"].as_str().map(String::from),
+                workspace: value["workspace"].as_str().map(String::from),
+                projects: value["projects"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|p| Binding {
+                        project_id: p["projectId"].as_str().unwrap().into(),
+                        path: p["path"].as_str().unwrap().into(),
+                    })
+                    .collect(),
+            };
+            let response = render(projected);
+            assert_eq!(response.json, vector["text"].as_str().unwrap());
+            assert_eq!(
+                i64::from(response.exit_code),
+                vector["code"].as_i64().unwrap()
+            );
+        }
+    }
+
+    #[test]
     fn command_router_accepts_no_path_overrides_or_additional_arguments() {
         assert!(cli(&[]).is_none());
         assert!(cli(&[OsString::from("unrelated-gui-option")]).is_none());

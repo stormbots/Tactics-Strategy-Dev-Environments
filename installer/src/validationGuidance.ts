@@ -140,6 +140,35 @@ export function validationGuidance(
     );
   if (
     check.status === "FAIL" &&
+    message === "SDE could not check your workspace folder. Check the drive and folder access. Your saved choice has not been changed."
+  )
+    return diagnostics(
+      "We couldn’t check your workspace folder",
+      "SDE could not confirm access to the folder you use for projects. Your files and saved choice have not been changed.",
+      "Check that the drive is connected and you can open the folder. Check again after access is restored. Create a support report if the check still fails.",
+    );
+  if (
+    check.status === "FAIL" &&
+    message === "Your workspace choice changed during the check. Check again to get current results."
+  )
+    return diagnostics(
+      "Your folder choice changed during the check",
+      "These results do not confirm the current workspace or project folders.",
+      "Check again to get results for your current choice. Your files have not been changed.",
+    );
+  if (
+    check.status === "FAIL" &&
+    (/^SDE could not check the project folder for [A-Za-z0-9_-][A-Za-z0-9._-]{0,127}\. Review its saved location and Git access\. Your files have not been changed\.$/.test(message) ||
+      message === "SDE could not read a configured project name. Create a support report." ||
+      message === "SDE could not read the configured project list. Create a support report.")
+  )
+    return diagnostics(
+      "We couldn’t finish checking a project folder",
+      "SDE could not confirm a required project folder. This does not mean your work is missing.",
+      "Review the project name and saved location in the check details. Confirm the drive and folder are available, then Check again. Create a support report if the problem continues.",
+    );
+  if (
+    check.status === "FAIL" &&
     (message === "Development folder" ||
       /^Development workspace missing: .+/.test(message))
   )

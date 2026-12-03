@@ -112,3 +112,6 @@ Write-Host 'PowerShell parsing and real validator exit contract passed.'
 $global:LASTEXITCODE = 0
 & (Join-Path $PSScriptRoot 'Test-ProjectLocation.ps1')
 $global:LASTEXITCODE = 0
+
+& (Join-Path $PSScriptRoot 'Test-ProjectReferences.ps1')
+$global:LASTEXITCODE = 0
