@@ -27,7 +27,7 @@ def main(backend=None):
         fixture.chmod(0o755)
         (fixture / 'lib').mkdir()
         (fixture / 'config').mkdir()
-        for name in ('common.sh', 'coordination.sh', 'coordination.py', 'project_location.py', 'editor_location.py'):
+        for name in ('common.sh', 'coordination.sh', 'coordination.py', 'project_location.py', 'project_references.py', 'editor_location.py'):
             shutil.copyfile(backend / 'lib' / name, fixture / 'lib' / name)
         script = fixture / 'Configure-SkyviewUser.sh'
         shutil.copyfile(backend / script.name, script)
@@ -126,6 +126,43 @@ def main(backend=None):
         assert control.returncode != 0 and 'dubious ownership' in control.stderr.lower(), 'Foreign Git negative control did not refuse ownership'
         refused = json.loads(run('/usr/bin/python3', str(helper), '--json', str(foreign)).stdout)
         assert refused['status'] == 'incomplete', 'Git ownership/trust refusal was bypassed'
+        # Synthetic account only: exercise actual installed native observation,
+        # then its production validator adapter against a saved linked worktree.
+        probe = r"""
+import json, os, pathlib, sys
+sys.path.insert(0, sys.argv[1])
+import project_references as refs
+home = pathlib.Path.home()
+first = refs.observe()
+assert first['status'] == 'notSaved', first
+assert first['workspace'] == str(home / 'Development'), first
+workspace = home / 'chosen workspace'
+workspace.mkdir()
+config = home / 'validation-repositories.csv'
+config.write_text('name,url,branch,enabled\nCourse,https://example.invalid/course,,true\n')
+base = home
+for part in ('.local', 'share', 'org.skyviewrobotics.devsetup', 'project-locations'):
+    base = base / part
+    base.mkdir(mode=0o700, exist_ok=True)
+record = base / 'references.json'
+value = dict(schema=1, platform='linux', revision=1, workspace=str(workspace),
+             projects=[dict(projectId='Course',path=sys.argv[2])])
+with os.fdopen(os.open(record, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w') as out:
+    json.dump(value, out)
+assert refs.observe()['status'] == 'saved'
+assert [s for s, _ in refs.checks(config)] == ['PASS', 'PASS']
+assert not (workspace / 'Course').exists()
+value['revision'] = 2
+value['projects'][0]['path'] = str(home / 'disconnected course')
+record.write_text(json.dumps(value))
+assert [s for s, _ in refs.checks(config)] == ['PASS', 'FAIL']
+assert not (home / 'disconnected course').exists()
+assert not (workspace / 'Course').exists()
+print('SDE_SAVED_PROJECT_VALIDATION_STANDARD_USER_LINUX_OK')
+"""
+        verified = run('/usr/bin/python3', '-c', probe, str(fixture / 'lib'), str(linked)).stdout
+        assert 'SDE_SAVED_PROJECT_VALIDATION_STANDARD_USER_LINUX_OK' in verified
+        print(verified.strip())
         assert (source / '.git/config').read_bytes() == before_config
         assert (linked / 'uncommitted.txt').read_bytes() == before_dirty
         assert gitconfig.read_bytes() == before_git

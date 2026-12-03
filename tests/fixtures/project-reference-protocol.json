@@ -1,0 +1,403 @@
+[
+  {
+    "platform": "linux",
+    "name": "saved",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"/home/student/Workspace caf\u00e9\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"course\",\"path\":\"/home/student/Workspace caf\u00e9\"}]}",
+    "expected": "saved"
+  },
+  {
+    "platform": "linux",
+    "name": "notSaved",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"notSaved\",\"source\":\"defaultProposal\",\"reason\":\"notSaved\",\"revision\":null,\"fingerprint\":null,\"workspace\":\"/home/student/Workspace caf\u00e9\",\"projects\":[]}",
+    "expected": "notSaved"
+  },
+  {
+    "platform": "linux",
+    "name": "nativeUnavailable",
+    "code": 75,
+    "text": "{\"schema\":1,\"status\":\"unavailable\",\"source\":\"unavailable\",\"reason\":\"invalidRecord\",\"revision\":null,\"fingerprint\":null,\"workspace\":null,\"projects\":[]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "linux",
+    "name": "unavailableDefault",
+    "code": 75,
+    "text": "{\"schema\":1,\"status\":\"unavailable\",\"source\":\"unavailable\",\"reason\":\"invalidRecord\",\"revision\":null,\"fingerprint\":null,\"workspace\":\"/home/student/Workspace caf\u00e9\",\"projects\":[]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "linux",
+    "name": "unknownField",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"/home/student/Workspace caf\u00e9\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"course\",\"path\":\"/home/student/Workspace caf\u00e9\"}],\"extra\":true}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "linux",
+    "name": "numericString",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":\"2\",\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"/home/student/Workspace caf\u00e9\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"course\",\"path\":\"/home/student/Workspace caf\u00e9\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "linux",
+    "name": "zeroRevision",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":0,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"/home/student/Workspace caf\u00e9\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"course\",\"path\":\"/home/student/Workspace caf\u00e9\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "linux",
+    "name": "tooLargeRevision",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":9007199254740992,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"/home/student/Workspace caf\u00e9\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"course\",\"path\":\"/home/student/Workspace caf\u00e9\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "linux",
+    "name": "floatRevision",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2.0,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"/home/student/Workspace caf\u00e9\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"course\",\"path\":\"/home/student/Workspace caf\u00e9\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "linux",
+    "name": "booleanSchema",
+    "code": 0,
+    "text": "{\"schema\":true,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"/home/student/Workspace caf\u00e9\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"course\",\"path\":\"/home/student/Workspace caf\u00e9\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "linux",
+    "name": "badFingerprint",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG\",\"workspace\":\"/home/student/Workspace caf\u00e9\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"course\",\"path\":\"/home/student/Workspace caf\u00e9\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "linux",
+    "name": "duplicateBinding",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"/home/student/Workspace caf\u00e9\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course\",\"path\":\"/home/student/Course clone\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "linux",
+    "name": "traversalId",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"/home/student/Workspace caf\u00e9\",\"projects\":[{\"projectId\":\"../Course\",\"path\":\"/home/student/Course clone\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "linux",
+    "name": "relativePath",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"Workspace\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"course\",\"path\":\"/home/student/Workspace caf\u00e9\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "linux",
+    "name": "dotPath",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"/home/student/Workspace caf\u00e9/../child\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"course\",\"path\":\"/home/student/Workspace caf\u00e9\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "linux",
+    "name": "trailingSeparator",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"/home/student/Workspace caf\u00e9/\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"course\",\"path\":\"/home/student/Workspace caf\u00e9\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "linux",
+    "name": "eventInjection",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"/home/student/Workspace caf\u00e9|FAIL\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"course\",\"path\":\"/home/student/Workspace caf\u00e9\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "linux",
+    "name": "controlPath",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"/home/student/Workspace caf\u00e9\u0085\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"course\",\"path\":\"/home/student/Workspace caf\u00e9\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "linux",
+    "name": "bidiPath",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"/home/student/Workspace caf\u00e9\u202e\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"course\",\"path\":\"/home/student/Workspace caf\u00e9\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "linux",
+    "name": "excessiveProjects",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"/home/student/Workspace caf\u00e9\",\"projects\":[{\"projectId\":\"Course0\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course1\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course2\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course3\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course4\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course5\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course6\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course7\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course8\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course9\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course10\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course11\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course12\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course13\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course14\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course15\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course16\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course17\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course18\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course19\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course20\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course21\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course22\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course23\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course24\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course25\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course26\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course27\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course28\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course29\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course30\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course31\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course32\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course33\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course34\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course35\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course36\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course37\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course38\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course39\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course40\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course41\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course42\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course43\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course44\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course45\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course46\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course47\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course48\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course49\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course50\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course51\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course52\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course53\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course54\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course55\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course56\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course57\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course58\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course59\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course60\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course61\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course62\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course63\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"Course64\",\"path\":\"/home/student/Course clone\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "linux",
+    "name": "wrongExit",
+    "code": 75,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"/home/student/Workspace caf\u00e9\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"course\",\"path\":\"/home/student/Workspace caf\u00e9\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "linux",
+    "name": "duplicateField",
+    "code": 0,
+    "text": "{\"schema\":1,\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"/home/student/Workspace caf\u00e9\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"course\",\"path\":\"/home/student/Workspace caf\u00e9\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "linux",
+    "name": "badJson",
+    "code": 0,
+    "text": "not JSON",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "linux",
+    "name": "noncanonical",
+    "code": 0,
+    "text": "{\"schema\": 1, \"status\": \"saved\", \"source\": \"savedReference\", \"reason\": \"saved\", \"revision\": 2, \"fingerprint\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"workspace\": \"/home/student/Workspace caf\u00e9\", \"projects\": [{\"projectId\": \"Course\", \"path\": \"/home/student/Course clone\"}, {\"projectId\": \"course\", \"path\": \"/home/student/Workspace caf\u00e9\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "linux",
+    "name": "trailingText",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"/home/student/Workspace caf\u00e9\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"/home/student/Course clone\"},{\"projectId\":\"course\",\"path\":\"/home/student/Workspace caf\u00e9\"}]}\nsecond line",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "linux",
+    "name": "tooManyBytes",
+    "code": 0,
+    "text": "x",
+    "expected": "unavailable",
+    "repeat": 32769
+  },
+  {
+    "platform": "windows",
+    "name": "saved",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"C:\\\\Student\\\\Workspace caf\u00e9\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"course\",\"path\":\"C:\\\\Student\\\\Workspace caf\u00e9\"}]}",
+    "expected": "saved"
+  },
+  {
+    "platform": "windows",
+    "name": "notSaved",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"notSaved\",\"source\":\"defaultProposal\",\"reason\":\"notSaved\",\"revision\":null,\"fingerprint\":null,\"workspace\":\"C:\\\\Student\\\\Workspace caf\u00e9\",\"projects\":[]}",
+    "expected": "notSaved"
+  },
+  {
+    "platform": "windows",
+    "name": "nativeUnavailable",
+    "code": 75,
+    "text": "{\"schema\":1,\"status\":\"unavailable\",\"source\":\"unavailable\",\"reason\":\"invalidRecord\",\"revision\":null,\"fingerprint\":null,\"workspace\":null,\"projects\":[]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "windows",
+    "name": "unavailableDefault",
+    "code": 75,
+    "text": "{\"schema\":1,\"status\":\"unavailable\",\"source\":\"unavailable\",\"reason\":\"invalidRecord\",\"revision\":null,\"fingerprint\":null,\"workspace\":\"C:\\\\Student\\\\Workspace caf\u00e9\",\"projects\":[]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "windows",
+    "name": "unknownField",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"C:\\\\Student\\\\Workspace caf\u00e9\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"course\",\"path\":\"C:\\\\Student\\\\Workspace caf\u00e9\"}],\"extra\":true}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "windows",
+    "name": "numericString",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":\"2\",\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"C:\\\\Student\\\\Workspace caf\u00e9\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"course\",\"path\":\"C:\\\\Student\\\\Workspace caf\u00e9\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "windows",
+    "name": "zeroRevision",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":0,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"C:\\\\Student\\\\Workspace caf\u00e9\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"course\",\"path\":\"C:\\\\Student\\\\Workspace caf\u00e9\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "windows",
+    "name": "tooLargeRevision",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":9007199254740992,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"C:\\\\Student\\\\Workspace caf\u00e9\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"course\",\"path\":\"C:\\\\Student\\\\Workspace caf\u00e9\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "windows",
+    "name": "floatRevision",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2.0,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"C:\\\\Student\\\\Workspace caf\u00e9\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"course\",\"path\":\"C:\\\\Student\\\\Workspace caf\u00e9\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "windows",
+    "name": "booleanSchema",
+    "code": 0,
+    "text": "{\"schema\":true,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"C:\\\\Student\\\\Workspace caf\u00e9\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"course\",\"path\":\"C:\\\\Student\\\\Workspace caf\u00e9\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "windows",
+    "name": "badFingerprint",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG\",\"workspace\":\"C:\\\\Student\\\\Workspace caf\u00e9\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"course\",\"path\":\"C:\\\\Student\\\\Workspace caf\u00e9\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "windows",
+    "name": "duplicateBinding",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"C:\\\\Student\\\\Workspace caf\u00e9\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course\",\"path\":\"D:\\\\Course clone\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "windows",
+    "name": "traversalId",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"C:\\\\Student\\\\Workspace caf\u00e9\",\"projects\":[{\"projectId\":\"../Course\",\"path\":\"D:\\\\Course clone\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "windows",
+    "name": "relativePath",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"Workspace\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"course\",\"path\":\"C:\\\\Student\\\\Workspace caf\u00e9\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "windows",
+    "name": "dotPath",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"C:\\\\Student\\\\Workspace caf\u00e9\\\\..\\\\child\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"course\",\"path\":\"C:\\\\Student\\\\Workspace caf\u00e9\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "windows",
+    "name": "trailingSeparator",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"C:\\\\Student\\\\Workspace caf\u00e9\\\\\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"course\",\"path\":\"C:\\\\Student\\\\Workspace caf\u00e9\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "windows",
+    "name": "eventInjection",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"C:\\\\Student\\\\Workspace caf\u00e9|FAIL\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"course\",\"path\":\"C:\\\\Student\\\\Workspace caf\u00e9\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "windows",
+    "name": "controlPath",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"C:\\\\Student\\\\Workspace caf\u00e9\u0085\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"course\",\"path\":\"C:\\\\Student\\\\Workspace caf\u00e9\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "windows",
+    "name": "bidiPath",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"C:\\\\Student\\\\Workspace caf\u00e9\u202e\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"course\",\"path\":\"C:\\\\Student\\\\Workspace caf\u00e9\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "windows",
+    "name": "excessiveProjects",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"C:\\\\Student\\\\Workspace caf\u00e9\",\"projects\":[{\"projectId\":\"Course0\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course1\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course2\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course3\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course4\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course5\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course6\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course7\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course8\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course9\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course10\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course11\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course12\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course13\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course14\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course15\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course16\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course17\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course18\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course19\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course20\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course21\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course22\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course23\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course24\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course25\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course26\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course27\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course28\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course29\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course30\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course31\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course32\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course33\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course34\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course35\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course36\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course37\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course38\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course39\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course40\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course41\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course42\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course43\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course44\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course45\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course46\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course47\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course48\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course49\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course50\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course51\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course52\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course53\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course54\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course55\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course56\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course57\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course58\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course59\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course60\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course61\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course62\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course63\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"Course64\",\"path\":\"D:\\\\Course clone\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "windows",
+    "name": "wrongExit",
+    "code": 75,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"C:\\\\Student\\\\Workspace caf\u00e9\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"course\",\"path\":\"C:\\\\Student\\\\Workspace caf\u00e9\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "windows",
+    "name": "duplicateField",
+    "code": 0,
+    "text": "{\"schema\":1,\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"C:\\\\Student\\\\Workspace caf\u00e9\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"course\",\"path\":\"C:\\\\Student\\\\Workspace caf\u00e9\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "windows",
+    "name": "badJson",
+    "code": 0,
+    "text": "not JSON",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "windows",
+    "name": "noncanonical",
+    "code": 0,
+    "text": "{\"schema\": 1, \"status\": \"saved\", \"source\": \"savedReference\", \"reason\": \"saved\", \"revision\": 2, \"fingerprint\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"workspace\": \"C:\\\\Student\\\\Workspace caf\u00e9\", \"projects\": [{\"projectId\": \"Course\", \"path\": \"D:\\\\Course clone\"}, {\"projectId\": \"course\", \"path\": \"C:\\\\Student\\\\Workspace caf\u00e9\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "windows",
+    "name": "trailingText",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"C:\\\\Student\\\\Workspace caf\u00e9\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"course\",\"path\":\"C:\\\\Student\\\\Workspace caf\u00e9\"}]}\nsecond line",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "windows",
+    "name": "tooManyBytes",
+    "code": 0,
+    "text": "x",
+    "expected": "unavailable",
+    "repeat": 32769
+  },
+  {
+    "platform": "windows",
+    "name": "unsupportedWindowsPath",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"\\\\\\\\server\\\\folder\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"course\",\"path\":\"C:\\\\Student\\\\Workspace caf\u00e9\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "windows",
+    "name": "unsupportedWindowsPath",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"C:\\\\CON\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"course\",\"path\":\"C:\\\\Student\\\\Workspace caf\u00e9\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "windows",
+    "name": "unsupportedWindowsPath",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"C:\\\\test:stream\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"course\",\"path\":\"C:\\\\Student\\\\Workspace caf\u00e9\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "windows",
+    "name": "unsupportedWindowsPath",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"C:\\\\a\\\\\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"course\",\"path\":\"C:\\\\Student\\\\Workspace caf\u00e9\"}]}",
+    "expected": "unavailable"
+  },
+  {
+    "platform": "windows",
+    "name": "unsupportedWindowsPath",
+    "code": 0,
+    "text": "{\"schema\":1,\"status\":\"saved\",\"source\":\"savedReference\",\"reason\":\"saved\",\"revision\":2,\"fingerprint\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"workspace\":\"C:/folder\",\"projects\":[{\"projectId\":\"Course\",\"path\":\"D:\\\\Course clone\"},{\"projectId\":\"course\",\"path\":\"C:\\\\Student\\\\Workspace caf\u00e9\"}]}",
+    "expected": "unavailable"
+  }
+]

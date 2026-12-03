@@ -12,7 +12,7 @@ $user = 'SdeProfile' + [guid]::NewGuid().ToString('N').Substring(0,6)
 $created = $false
 New-Item -ItemType Directory $fixture | Out-Null
 try {
-    foreach ($name in @('Configure-SkyviewUser.ps1','EditorExtensions.ps1','EditorLocation.ps1','ProjectLocation.ps1','Coordination.ps1','Setup-SkyviewRepositories.ps1','settings.json')) {
+    foreach ($name in @('Configure-SkyviewUser.ps1','EditorExtensions.ps1','EditorLocation.ps1','ProjectLocation.ps1','ProjectReferences.ps1','Coordination.ps1','Setup-SkyviewRepositories.ps1','settings.json')) {
         Copy-Item (Join-Path $backend $name) $fixture
         if ((Get-FileHash (Join-Path $fixture $name)).Hash -cne (Get-FileHash (Join-Path $backend $name)).Hash) { throw 'Profile code copy changed.' }
     }
@@ -91,6 +91,41 @@ $localConfig=(Get-FileHash (Join-Path $source '.git/config')).Hash
 if ((Get-SkyviewProjectLocation $source).status -cne 'verified') { throw 'Real standard-user repository did not verify.' }
 if ((Get-SkyviewProjectLocation $linked).status -cne 'verified') { throw 'Real standard-user worktree did not verify.' }
 if ((Get-SkyviewProjectLocation (Join-Path $PSScriptRoot 'foreign repository')).status -cne 'incomplete') { throw 'Git ownership trust refusal was bypassed.' }
+. (Join-Path $PSScriptRoot 'ProjectReferences.ps1')
+$first=Get-SkyviewProjectReferences
+if ($first.status -cne 'notSaved' -or $first.workspace -cne 'C:\Development') { throw 'Real native first-use source did not verify.' }
+# Synthetic standard-user account only; no owner-machine preference is touched.
+$workspace=Join-Path $env:USERPROFILE 'chosen workspace'
+New-Item -ItemType Directory $workspace | Out-Null
+$projectId='Selected-'+[guid]::NewGuid().ToString('N')
+$list=Join-Path $env:USERPROFILE 'validation-repositories.csv'
+[IO.File]::WriteAllText($list,"Name,Url,Folder`nCourse,https://example.invalid/course,$projectId`n",$utf8)
+$base=Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'org.skyviewrobotics.devsetup'
+$store=Join-Path $base 'project-locations'
+New-Item -ItemType Directory $store -Force | Out-Null
+$sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+$sddl="O:${sid}D:P(A;;FA;;;${sid})(A;;FA;;;SY)(A;;FA;;;BA)"
+foreach ($directory in @($base,$store)) {
+    $acl=New-Object Security.AccessControl.DirectorySecurity
+    $acl.SetSecurityDescriptorSddlForm($sddl)
+    Set-Acl -LiteralPath $directory -AclObject $acl
+}
+$record=Join-Path $store 'references.json'
+$reference=[ordered]@{schema=1;platform='windows';revision=1;workspace=$workspace;projects=@([ordered]@{projectId=$projectId;path=$linked})}
+[IO.File]::WriteAllText($record,($reference | ConvertTo-Json -Depth 5 -Compress),$utf8)
+$acl=New-Object Security.AccessControl.FileSecurity
+$acl.SetSecurityDescriptorSddlForm($sddl)
+Set-Acl -LiteralPath $record -AclObject $acl
+if ((Get-SkyviewProjectReferences).status -cne 'saved') { throw 'Real native saved reference was unavailable.' }
+$checks=@(Get-SkyviewProjectReferenceChecks $list)
+if ($checks.Count -ne 2 -or @($checks | Where-Object Status -cne 'PASS').Count) { throw 'Saved standard-user worktree did not validate.' }
+$reference.revision=2
+$reference.projects[0].path=Join-Path $env:USERPROFILE 'disconnected course'
+[IO.File]::WriteAllText($record,($reference | ConvertTo-Json -Depth 5 -Compress),$utf8)
+$checks=@(Get-SkyviewProjectReferenceChecks $list)
+if ($checks.Count -ne 2 -or $checks[0].Status -cne 'PASS' -or $checks[1].Status -cne 'FAIL') { throw 'Disconnected reference fell back or falsely passed.' }
+if ((Test-Path -LiteralPath (Join-Path $workspace $projectId)) -or (Test-Path -LiteralPath (Join-Path 'C:\Development' $projectId))) { throw 'Validation created a default project clone.' }
+Write-Output 'SDE_SAVED_PROJECT_VALIDATION_STANDARD_USER_WINDOWS_OK'
 if ((Get-FileHash $dirty).Hash -cne $dirtyHash -or (Get-FileHash (Join-Path $source '.git/config')).Hash -cne $localConfig -or (Get-FileHash $gitConfig).Hash -cne $beforeGit) { throw 'Read-only project inspection changed student files/configuration.' }
 Write-Output 'SDE_PROJECT_WORKTREE_STANDARD_USER_WINDOWS_OK'
 Write-Output 'SDE_PROFILE_PRESERVATION_WINDOWS_OK'
