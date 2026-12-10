@@ -60,7 +60,7 @@ fn plain_directories(path: &Path) -> Result<(), OpenError> {
     Ok(())
 }
 
-fn inspect(path: &Path) -> Result<(File, String), OpenError> {
+pub(super) fn inspect(path: &Path) -> Result<(File, String), OpenError> {
     plain_directories(path)?;
     let file = platform::open(path, true).map_err(|_| OpenError::FolderUnavailable)?;
     let identity = platform::identity(&file).map_err(|_| OpenError::FolderUnavailable)?;

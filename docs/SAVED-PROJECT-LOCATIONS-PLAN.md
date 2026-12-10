@@ -580,6 +580,44 @@ be presented as broken Python, Node or editor functionality.
 A required project that is confirmed absent needs a separate, fully scoped
 clone/setup review. Selecting or saving a location does not approve that work.
 
+## Native setup-location review foundation
+
+`store::native::setup::review` captures a read-only planning context for project
+IDs from trusted setup configuration. The IDs are bounded and matched exactly,
+including case. An explicit saved binding wins; only an unbound ID uses the
+selected workspace plus its configured ID. An unreadable source never selects a
+default. No caller paths, account roots, CLI or IPC token are accepted.
+
+The context retains the current account roots, saved record generation, profile
+and preference-source anchor, workspace and project folder handles. Each missing
+project leaf instead retains its accessible existing parent. Rechecking rejects
+a changed source, replaced folder or source anchor, a newly occupied destination,
+or an unavailable folder. Existing plain directories are layout observations,
+not proof of a valid Git project. Unrelated directory contents are not scanned.
+Review, recheck and cancellation create, clone, modify and repair nothing.
+
+The workspace and project parents must already exist. Missing parents or a
+disconnected location are incomplete checks, not empty destinations. First-use
+workspace creation still needs its own reviewed creation boundary. Windows
+handles retain the existing no-delete sharing rule; Unix checks detect replacement
+at observation time, but cannot prevent a later rename.
+
+This SDK foundation is not connected to a modifying consumer and is not user
+approval, a Save ticket, an operation permit or an atomic filesystem snapshot.
+In particular, observing an absent destination does not authorize a later plain
+`git clone` into it. The future executor must bind explicit user approval and its
+configuration to this context, retain native safety/journal/privilege gates, and
+use destination-safe creation and fresh checks at the write boundary. Duplicate
+bindings, project identity and first-use creation still need execution policy.
+The legacy refusal path remains active and Save stays unavailable.
+
+Native tests cover exact binding selection, unchanged student/Git/reference bytes,
+newly occupied leaves, changed revision and identical-byte record replacement,
+invalid/unavailable sources, changed account roots, missing parents/workspace,
+configuration bounds, privileged public-call refusal, Unix replacement/link/access
+cases and Windows retained-handle sharing. They establish SDK observation behavior;
+they do not establish an approved saved-location setup workflow or owner UAT.
+
 ## Native boundaries and operation snapshots
 
 Add only narrow, main-window commands for inspection and explicit user-reference

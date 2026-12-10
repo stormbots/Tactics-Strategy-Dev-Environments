@@ -10,6 +10,7 @@ use std::{
     path::{Component, PathBuf},
 };
 
+pub mod setup;
 pub mod workspace;
 
 pub const APPLICATION_ID: &str = "org.skyviewrobotics.devsetup";
