@@ -127,3 +127,21 @@ function Get-SkyviewProjectReferenceChecks([string]$Config) {
     }
     return $results.ToArray()
 }
+
+function Get-SkyviewLegacySetupWorkspace([string]$ExpectedRoot) {
+    # Eligibility only: neither a saved-location review nor operation authority.
+    $reference=Get-SkyviewProjectReferences
+    if ($reference.status -ceq 'saved') {
+        throw 'This setup path cannot use your saved workspace yet. Your saved choice has been kept. Open SDE and create a support report before trying setup again.'
+    }
+    if ($reference.status -cne 'notSaved' -and $reference.reason -ceq 'normalUserRequired') {
+        throw 'Run workspace setup without administrator privileges. Open SDE from your normal account.'
+    }
+    if ($reference.status -cne 'notSaved') {
+        throw 'SDE could not read your workspace choice. Check access to your account files and create a support report. This profile step has not changed your workspace or editor.'
+    }
+    if ($ExpectedRoot -and -not [string]::Equals($ExpectedRoot,$reference.workspace,[StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Your workspace choice changed or this command selected a different folder. Setup has stopped. Keep your saved choice and create a support report in SDE.'
+    }
+    return $reference.workspace
+}

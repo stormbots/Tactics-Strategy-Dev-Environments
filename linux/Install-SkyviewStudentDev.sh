@@ -13,6 +13,9 @@ if [[ "$SYSTEM_ONLY" != 1 ]]; then
   if [[ -z "${SKYVIEW_SESSION_FD:-}" ]]; then
     exec /usr/bin/python3 "$SCRIPT_DIR/lib/coordination.py" run session /bin/bash "$0" "$@"
   fi
+  # The full manual workflow must establish default-only profile eligibility
+  # before requesting privilege. This read does not approve system work.
+  /usr/bin/python3 "$SCRIPT_DIR/lib/project_references.py" --setup-default >/dev/null
   sudo -v
   TARGET_USER="$(id -un)"
   sudo /bin/bash "$0" --system-only "$TARGET_USER"
