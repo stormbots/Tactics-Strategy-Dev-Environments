@@ -319,9 +319,9 @@ invalid existing stores, private first-save/update under a readable base,
 invalid payloads without creation, competing first-use reviews, replaced bases,
 unsafe child permissions and public elevation refusal. Native execution remains
 required; the local workspace's foreign-owned namespace restriction is unchanged.
-The native-account layer below adds base bootstrap. Shared validation/Open/setup
-resolution, fresh folder inspection and the connected UI remain open. Expose no
-Save before those are ready.
+The native-account layer below adds base bootstrap. Validation and Open consumers
+are described below. Approved setup, fresh Save inspection and the connected UI
+remain open. Expose no Save before those are ready.
 
 ## Native account resolver, bootstrap and read-only command
 
@@ -338,8 +338,23 @@ fall back. Redundant trailing separators in Linux OS directory variables are
 removed; dot segments and saved reference paths are never normalized. No process,
 shell expansion, profile script or directory search runs.
 
-The current-account profile and existing local-data anchor must pass the account
-directory checks. If the intended root is absent under the verified profile,
+The OS-reported profile and existing local-data anchor use separate checks.
+On Windows, the profile anchor may be owned by this account, SYSTEM or
+Administrators. It must still be a plain directory with no untrusted modification
+rights. Native Windows CI observed an Administrators-owned profile with a
+current-account-owned LocalAppData directory; requiring direct account ownership
+of both incorrectly produced `storageUnavailable` before first-use validation.
+This profile exception applies only to the current token's OS-known-folder path.
+The local-data base, SDE application directory, private preference directory and
+record still require current-account ownership. No ownership or ACL repair occurs.
+Linux HOME retains its existing account-ownership rule.
+
+A native review records whether its existing anchor is the OS profile or account
+data, and retains that distinction through fresh checks and explicit Save.
+Every created child uses the strict private/current-account policy. Resolving
+the OS target again must match both the captured profile path and local-data
+target; an old review cannot switch to a different profile with the same data root.
+If the intended root is absent under the verified profile,
 capture a bounded chain of missing components, including SDE's fixed identifier.
 Reads and review report first use without creating that chain. A missing
 redirected root outside the profile is unavailable; an existing, verified
@@ -384,7 +399,11 @@ the bootstrap chain, starts maintenance or acknowledges an interruption.
 
 Library cases cover bootstrap without writes, private explicit Save, stale and
 competing reviews, redirected roots, malformed/unavailable projections, bounded
-depth, argument routing, native OS roots and identifier agreement. Existing
+depth, argument routing, native OS roots and identifier agreement. Windows
+regressions cover an Administrators-owned profile through read/review/Cancel and
+explicit first Save; the same owner remains refused for local-data/application/
+private directories. Foreign-writable profiles stay unavailable, replaced profile
+anchors invalidate reviews, and a changed OS profile cannot reuse a review. Existing
 installed Windows/Linux recovery fixtures additionally invoke the real command
 while holding the operation gate, require elevated refusal with no workspace,
 reject extra arguments and retain original journal assertions. Timeouts apply
