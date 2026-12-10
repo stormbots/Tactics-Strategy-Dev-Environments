@@ -499,6 +499,11 @@
       "native application setup review cancels the matching review without launching setup",
       "native application setup review shows a failed source review without substituting a workspace or starting work",
       "native application setup review discards a late native review after navigation and never launches it"
+    ],
+    "src/SetupScopeSummary.test.tsx": [
+      "captured setup scope shows the native workspace and zero configured projects without suggesting a missing requirement",
+      "captured setup scope shows the frozen project count as scope information",
+      "captured setup scope does not invent configuration evidence for a missing or older review response"
     ]
   },
   "browser": [
@@ -1518,6 +1523,10 @@
     "src/AppSetupReview.test.tsx": {
       "count": 26,
       "sha256": "68c814b40ebac481ec4f5b6c7f9accabe6c5557db939a3ea5ee1f541caf9b819"
+    },
+    "src/SetupScopeSummary.test.tsx": {
+      "count": 14,
+      "sha256": "9e0c5201d0113b816d8850ed2f88f5aeb69f782af90c35e569698a0124618ac1"
     }
   },
   "updates": [

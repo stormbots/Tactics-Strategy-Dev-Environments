@@ -643,13 +643,57 @@ journal and real outcome; it does not claim that the whole operation never ran.
 Original native admission, recovery, package, trust and authorization gates apply.
 
 This connects reference-source review for the current default-only GUI path. It
-does not authorize saved-location setup, freeze project configuration or pin all
-project destinations. The default workspace may be absent at review because the
+does not authorize saved-location setup, execute frozen project configuration or
+pin all project destinations. The default workspace may be absent at review because the
 original full setup creates it under its existing approval. Safe reviewed
 creation, destination races/duplicate clones and the approved saved-location
 modifying consumer remain separate required work. A source-context ID is not a
 native execution permit. The full SDK destination review remains read-only, and
 Save remains unavailable.
+
+## Project configuration bound to the GUI review
+
+The default-only GUI context now also retains the exact bytes and decoded project
+list from its existing fixed configuration sources. Windows uses
+`C:\ProgramData\SkyviewRobotics\repositories.csv`, with the bundled
+`chocolatey/tools/repositories.csv` as first-use fallback. Mint uses
+`/etc/skyview-robotics/student-dev/repositories.csv`, with bundled
+`linux/repositories.csv` as fallback. Only confirmed primary absence permits that
+fallback. An unreadable, linked, non-file, malformed, oversized or changing primary
+is unavailable; it never turns into an empty list or selects the fallback.
+
+Native decoding preserves the current platform schemas: Windows `Name,Url,Folder`
+and Linux `name,url,branch,enabled`. Files are at most 64 KiB and 256 data rows.
+Configured IDs are bounded and exact; duplicate IDs and unsupported/malformed
+active rows stop review. Linux activation values and Windows Folder/Name precedence
+remain as before. No project binding is inferred from a URL. Windows quoted commas
+and escaped quotes are data, never commands. Quoted Linux rows remain unavailable
+because the existing Bash profile reader cannot interpret general CSV correctly;
+the future frozen native executor must replace that reader before supporting them.
+URL/branch values stay literal data; existing platform-specific URL-prefix matching
+is retained. Decoding does not certify Git branch validity, remote identity or
+credentials. No optional/required classification is added by this decoder.
+
+The native context rechecks configuration alongside its reference source at the
+existing preflight/journal and system-to-profile boundaries. A changed current
+list, including a byte change with the same project count, requires fresh review.
+An identical bundled-to-installed copy is permitted for first-use setup. This is
+content binding, not the stronger generation identity of saved user references;
+an identical configuration-file replacement supplies the same frozen data. Stable
+bounded reads check file and parent identity while reading, and snapshots create
+or modify nothing. They do not attest machine ownership, package trust or approval.
+
+The review shows its captured project count as setup scope; it is not readiness
+or project-identity evidence. No URL, credential, configuration path or new
+execution token is sent by the browser. The debug backend root uses native parent
+components rather than `..`, preserving the literal-path boundary.
+
+The legacy profile scripts still read their own configuration after the final
+handoff check. That is not atomic consumption of this snapshot. The future
+modifying consumer must execute the frozen decoded list and perform destination-
+safe creation and change checks; independent scripts must honor the same contract
+or remain unavailable for saved locations. Save remains unavailable. The new
+snapshot does not make path-based clone safe or replace normal operation authority.
 
 ## Native boundaries and operation snapshots
 

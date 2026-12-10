@@ -277,6 +277,21 @@ class Backends(unittest.TestCase):
         self.assertIn('legacy::review()?', registry)
         self.assertNotIn('path: String', registry)
 
+    def test_gui_setup_review_captures_configuration_without_accepting_an_ipc_config_path(self):
+        source = self.text('installer/src-tauri/src/setup_review.rs')
+        self.assertIn('configuration::capture(&crate::backend(&app)?)?', source)
+        self.assertIn('self.configuration.recheck()?', source)
+        self.assertIn('let project_count = context.configuration.projects().len()', source)
+        prepare = source.split('pub async fn prepare_setup_review(', 1)[1].split(') -> Result<Ticket, String>', 1)[0]
+        self.assertNotIn('path:', prepare)
+        self.assertNotIn('config:', prepare)
+        self.assertNotIn('root:', prepare)
+        main = self.text('installer/src-tauri/src/main.rs')
+        self.assertIn('Option<setup_review::Context>', main)
+        summary = self.text('installer/src/SetupScopeSummary.tsx')
+        self.assertIn('Projects listed for setup:', summary)
+        self.assertNotIn('invoke(', summary)
+
     def test_linux_integrity_manifest_matches_shipped_sources(self):
         entries = dict(line.split(None, 1)[::-1] for line in self.text('linux/SHA256SUMS').splitlines() if line.strip())
         self.assertTrue({'./Validate-SkyviewStudentDev.sh', './lib/coordination.py', './lib/coordination.sh', './lib/node_runtime.py', './lib/node_runtime_probe.cjs', './lib/application_locations.py', './lib/pycharm_location.py', './lib/editor_location.py', './lib/editor_identity.cjs', './lib/editor_preferences.py', './lib/editor_settings_probe.cjs', './lib/jsonc-parser/parser.js', './lib/jsonc-parser/scanner.js', './lib/jsonc-parser/LICENSE.md'}.issubset(entries))

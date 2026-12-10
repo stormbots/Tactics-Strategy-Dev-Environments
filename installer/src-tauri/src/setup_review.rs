@@ -1,27 +1,39 @@
 //! A one-use main-window reference-context ticket, never an execution permit.
 //! Normal confirmation, native safety, journaling and OS authorization remain
 //! mandatory. Saved locations still cannot enter the legacy modifying path.
-use sde_coordination::project_references::store::native::legacy;
+use sde_coordination::project_references::store::native::{configuration, legacy};
 use serde::Serialize;
 use std::sync::Mutex;
 use tauri::Manager;
 
 mod slot;
 use slot::Slot;
-pub type Reviews = Mutex<Slot<legacy::Review>>;
+pub struct Context {
+    reference: legacy::Review,
+    configuration: configuration::Snapshot,
+}
+impl Context {
+    pub fn recheck(&self) -> Result<(), String> {
+        self.reference.recheck()?;
+        self.configuration.recheck()?;
+        self.reference.recheck()
+    }
+}
+pub type Reviews = Mutex<Slot<Context>>;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Ticket {
     review_id: String,
     workspace: String,
+    project_count: usize,
 }
 
 pub fn take(
     state: &Reviews,
     operation: crate::Operation,
     id: Option<&str>,
-) -> Result<legacy::Review, String> {
+) -> Result<Context, String> {
     state
         .lock()
         .map_err(|_| "Setup review is unavailable. Close and reopen SDE.".to_string())?
@@ -45,8 +57,16 @@ pub async fn prepare_setup_review(
             .lock()
             .map_err(|_| "Setup review is unavailable. Close and reopen SDE.".to_string())?
             .clear();
-        let context = legacy::review()?;
+        let reference = legacy::review()?;
+        let configuration = configuration::capture(&crate::backend(&app)?)?;
+        let context = Context {
+            reference,
+            configuration,
+        };
+        context.recheck()?;
+        let project_count = context.configuration.projects().len();
         let workspace = context
+            .reference
             .workspace()
             .to_str()
             .ok_or("SDE could not display the workspace location.")?
@@ -58,6 +78,7 @@ pub async fn prepare_setup_review(
         Ok(Ticket {
             review_id,
             workspace,
+            project_count,
         })
     })
     .await
