@@ -10,6 +10,7 @@ use std::{
     path::{Component, PathBuf},
 };
 
+pub mod configuration;
 pub mod legacy;
 pub mod setup;
 pub mod workspace;

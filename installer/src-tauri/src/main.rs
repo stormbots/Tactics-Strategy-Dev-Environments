@@ -144,7 +144,10 @@ fn platform() -> Platform {
 }
 fn backend(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     if cfg!(debug_assertions) {
-        return Ok(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."));
+        return std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent().and_then(std::path::Path::parent)
+            .map(std::path::Path::to_path_buf)
+            .ok_or_else(|| "SDE could not locate its bundled setup files.".to_string());
     }
     app.path()
         .resource_dir()
@@ -170,7 +173,7 @@ fn run(
     run_id: String,
     check_updates: bool,
     acknowledged_uncertainty: bool,
-    setup_context: Option<sde_coordination::project_references::store::native::legacy::Review>,
+    setup_context: Option<setup_review::Context>,
 ) -> Result<Report, String> {
     if uuid::Uuid::parse_str(&run_id).is_err() {
         return Err("Invalid operation identifier.".into());

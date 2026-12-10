@@ -1,5 +1,6 @@
 import { withNativeReadSequence, type ReadSequence } from "./nativeReadQueue";
 import { prepareSetupReview, discardSetupReview } from "./setupReview";
+import { SetupScopeSummary } from "./SetupScopeSummary";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import {
@@ -220,6 +221,7 @@ export default function App() {
   );
   const [reviewGeneration, setReviewGeneration] = useState(0);
   const [reviewWorkspace, setReviewWorkspace] = useState<string | null>(null);
+  const [reviewProjectCount, setReviewProjectCount] = useState<number | null>(null);
   const validationRequest = useRef(0);
   const recoveryRequest = useRef(0);
   const maintenanceRequest = useRef(0);
@@ -535,6 +537,7 @@ export default function App() {
   async function openReview(mode: OperationKind, safety: RecoveryState | null, lease?: ReadSequence) {
     forgetSetupReview();
     setReviewWorkspace(null);
+    setReviewProjectCount(null);
     const navigation = navigationVersion.current;
     let context;
     try {
@@ -548,6 +551,7 @@ export default function App() {
       return false;
     }
     setReviewWorkspace(context?.workspace ?? null);
+    setReviewProjectCount(context?.projectCount ?? null);
     reviewed.current = {
       setupReviewId: context?.reviewId,
       mode,
@@ -1084,7 +1088,7 @@ export default function App() {
                         </li>
                       ))}
                   </ul>
-                  {reviewWorkspace && <p>Project workspace: <code>{reviewWorkspace}</code></p>}
+                  <SetupScopeSummary workspace={reviewWorkspace} projectCount={reviewProjectCount} />
                   <PreflightReview
                     key={reviewGeneration}
                     operation="install"
@@ -1098,7 +1102,7 @@ export default function App() {
                 </>
               ) : previewOpen ? (
                 <>
-                {reviewWorkspace && <p>Project workspace: <code>{reviewWorkspace}</code></p>}
+                <SetupScopeSummary workspace={reviewWorkspace} projectCount={reviewProjectCount} />
                 <ToolUpdatePreview
                   key={reviewGeneration}
                   data={discovery}
@@ -1135,7 +1139,7 @@ export default function App() {
                       ))}
                   </ul>
                   <p>{modes.repair.description}</p>
-                  {reviewWorkspace && <p>Project workspace: <code>{reviewWorkspace}</code></p>}
+                  <SetupScopeSummary workspace={reviewWorkspace} projectCount={reviewProjectCount} />
                   <button
                     className="primary"
                     disabled={busy}
