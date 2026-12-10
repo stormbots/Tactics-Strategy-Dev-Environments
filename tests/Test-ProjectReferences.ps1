@@ -58,6 +58,43 @@ try {
     }
     $results=@(Get-SkyviewProjectReferenceChecks $config)
     Assert-Reference (@($results | Where-Object Status -cne 'FAIL').Count -eq 0 -and $results[0].Message -like '*changed during*') 'Changed generation retained stale passes.'
+    function Get-SkyviewProjectReferences { return $script:selectedReference }
+    $script:selectedReference=[pscustomobject]@{status='saved';reason='saved';workspace=$workspace}
+    $blocked=$false
+    try { $null=Get-SkyviewLegacySetupWorkspace } catch { $blocked=$_.Exception.Message -like '*cannot use your saved workspace*' }
+    Assert-Reference $blocked 'Saved reference became default setup permission.'
+    $script:selectedReference=New-SkyviewUnavailableProjectReferences
+    $blocked=$false
+    try { $null=Get-SkyviewLegacySetupWorkspace } catch { $blocked=$_.Exception.Message -like '*could not read your workspace choice*' }
+    Assert-Reference $blocked 'Unavailable reference became first use.'
+    $script:selectedReference=[pscustomobject]@{status='notSaved';reason='notSaved';workspace=$workspace}
+    Assert-Reference ((Get-SkyviewLegacySetupWorkspace) -ceq $workspace) 'Confirmed default was not retained.'
+    $different=Join-Path $fixture 'unreviewed root'
+    $blocked=$false
+    try { $null=Get-SkyviewLegacySetupWorkspace -ExpectedRoot $different } catch { $blocked=$_.Exception.Message -like '*different folder*' }
+    Assert-Reference ($blocked -and -not (Test-Path -LiteralPath $different)) 'Root override was accepted or created.'
+    # Actual repository entry point with inert boundaries. The coordination
+    # function deliberately shadows $root, reproducing PowerShell's dynamic scope.
+    $scripts=Join-Path $fixture 'legacy scripts';New-Item -ItemType Directory $scripts | Out-Null
+    $entry=Join-Path $scripts 'Setup-SkyviewRepositories.ps1'
+    Copy-Item (Join-Path $PSScriptRoot '../windows/chocolatey/tools/Setup-SkyviewRepositories.ps1') $entry
+    @'
+function Invoke-SkyviewCoordinated([scriptblock]$Action) {
+    $root=Join-Path (Split-Path -Parent $PSScriptRoot) 'coordination shadow'
+    & $Action
+}
+'@ | Set-Content (Join-Path $scripts 'Coordination.ps1') -Encoding UTF8
+    @'
+function Get-SkyviewLegacySetupWorkspace([string]$ExpectedRoot) {
+    $default=Join-Path (Split-Path -Parent $PSScriptRoot) 'new default workspace'
+    if ($ExpectedRoot -and $ExpectedRoot -cne $default) { throw 'Unexpected workspace override in fixture.' }
+    return $default
+}
+'@ | Set-Content (Join-Path $scripts 'ProjectReferences.ps1') -Encoding UTF8
+    $emptyConfig=Join-Path $fixture 'empty.csv';'Name,Url,Folder' | Set-Content $emptyConfig -Encoding UTF8
+    & $entry -Config $emptyConfig
+    Assert-Reference (Test-Path -LiteralPath (Join-Path $fixture 'new default workspace')) 'Setup did not use the native default.'
+    Assert-Reference (-not (Test-Path -LiteralPath (Join-Path $fixture 'coordination shadow'))) 'Coordinator root became the project workspace.'
     function Get-SkyviewProjectReferences { return New-SkyviewUnavailableProjectReferences }
     'wrong,header' | Set-Content -LiteralPath $config -Encoding UTF8
     $results=@(Get-SkyviewProjectReferenceChecks $config)

@@ -1151,11 +1151,51 @@ class SavedProjectReferenceValidation(unittest.TestCase):
         self.assertEqual(calls, [])
         self.assertTrue(alias.is_symlink())
 
+    def test_legacy_setup_accepts_only_a_confirmed_default_and_creates_nothing(self):
+        root = str(self.root / 'not created')
+        value = dict(self.value, status='notSaved', source='defaultProposal', reason='notSaved',
+                     revision=None, fingerprint=None, workspace=root, projects=[])
+        self.assertEqual(self.references.setup_default(lambda:value), root)
+        self.assertFalse(Path(root).exists())
+
+    def test_legacy_setup_keeps_saved_choice_and_never_substitutes_a_default(self):
+        with self.assertRaisesRegex(self.references.SetupUnavailable, 'saved workspace'):
+            self.references.setup_default(lambda:self.value)
+        self.assertEqual(self.value['workspace'],str(self.workspace))
+        self.assertFalse((self.workspace/'Course').exists())
+
+    def test_legacy_setup_unavailable_causes_are_not_first_use(self):
+        for reason in ('storageUnavailable','invalidRecord','changed','normalUserRequired'):
+            with self.subTest(reason), self.assertRaises(self.references.SetupUnavailable):
+                self.references.setup_default(lambda:self.references.unavailable(reason))
+        self.assertFalse((self.root/'Development').exists())
+
     def test_unknown_config_and_unreadable_workspace_stay_failed(self):
         self.config.write_text('unknown,header\n')
         self.value['workspace']=str(self.root/'disconnected')
         results=self.references.checks(self.config,collect=lambda:self.value)
         self.assertEqual([s for s,_ in results],['FAIL','FAIL'])
+
+
+class LegacyProfileGuardIntegration(unittest.TestCase):
+    def test_rejected_source_stops_actual_profile_script_before_any_profile_write(self):
+        for source in ('saved', 'unavailable'):
+            with self.subTest(source), tempfile.TemporaryDirectory(prefix='sde-profile-guard-') as directory:
+                folder=Path(directory);(folder/'lib').mkdir();home=folder/'home';home.mkdir()
+                script=folder/'Configure-SkyviewUser.sh'
+                script.write_bytes((ROOT/'linux/Configure-SkyviewUser.sh').read_bytes())
+                (folder/'lib/coordination.sh').write_text('skyview_coordinate() { :; }\n')
+                (folder/'lib/common.sh').write_text('die() { exit 1; }\nevent() { :; }\nlog() { :; }\ninstall_codium_extensions_for_user() { touch "$HOME/unexpected-editor-change"; }\n')
+                # Controlled CLI boundary recorder; no production executable override.
+                # Native fixtures separately run the real bridge and installed app.
+                (folder/'lib/project_references.py').write_text('import sys\nassert sys.argv[1:]==["--setup-default"]\nprint("blocked-'+source+'",file=sys.stderr)\nraise SystemExit(75)\n')
+                (folder/'bin').mkdir();identity=folder/'bin/id'
+                identity.write_text('#!/bin/sh\ncase "$1" in -u) echo 65534;; -un) echo student;; *) exit 2;; esac\n');identity.chmod(0o755)
+                environment=dict(os.environ, HOME=str(home), PATH=str(folder/'bin')+':/usr/bin:/bin')
+                result=subprocess.run(['/bin/bash',str(script)],env=environment,capture_output=True,text=True)
+                self.assertEqual(result.returncode,75,result.stderr)
+                self.assertIn('blocked-'+source,result.stderr)
+                self.assertEqual(list(home.iterdir()),[])
 
 
 if __name__ == "__main__":

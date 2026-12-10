@@ -31,6 +31,7 @@ def main(backend=None):
             shutil.copyfile(backend / 'lib' / name, fixture / 'lib' / name)
         script = fixture / 'Configure-SkyviewUser.sh'
         shutil.copyfile(backend / script.name, script)
+        shutil.copyfile(backend / 'Install-SkyviewStudentDev.sh', fixture / 'Install-SkyviewStudentDev.sh')
         assert script.read_bytes() == (backend / script.name).read_bytes()
         shutil.copyfile(backend / 'config/codium-settings.json', fixture / 'config/codium-settings.json')
         (fixture / 'extensions.txt').write_text('# Controlled empty extension fixture\n')
@@ -38,6 +39,9 @@ def main(backend=None):
         (fixture / 'bin').mkdir()
         # Presence check only; any unexpected extension execution must fail.
         (fixture / 'bin/codium').symlink_to('/usr/bin/false')
+        sudo = fixture / 'bin/sudo'
+        sudo.write_text('#!/bin/sh\nprintf called > "$HOME/unexpected-sudo"\nexit 99\n')
+        sudo.chmod(0o755)
         foreign = fixture / 'foreign-repository'
         subprocess.run(['/usr/bin/git', 'init', '-q', str(foreign)], check=True, capture_output=True)
         assert foreign.stat().st_uid == os.geteuid() == 0, 'Foreign fixture must be root-owned'
@@ -129,7 +133,7 @@ def main(backend=None):
         # Synthetic account only: exercise actual installed native observation,
         # then its production validator adapter against a saved linked worktree.
         probe = r"""
-import json, os, pathlib, sys
+import json, os, pathlib, subprocess, sys
 sys.path.insert(0, sys.argv[1])
 import project_references as refs
 home = pathlib.Path.home()
@@ -151,6 +155,11 @@ with os.fdopen(os.open(record, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w'
     json.dump(value, out)
 assert refs.observe()['status'] == 'saved'
 assert [s for s, _ in refs.checks(config)] == ['PASS', 'PASS']
+blocked = subprocess.run(['/bin/bash', sys.argv[3]], capture_output=True, text=True)
+assert blocked.returncode == 75 and 'cannot use your saved workspace' in blocked.stderr, (blocked.returncode, blocked.stderr)
+blocked = subprocess.run(['/bin/bash', sys.argv[4]], capture_output=True, text=True)
+assert blocked.returncode == 75 and 'cannot use your saved workspace' in blocked.stderr, (blocked.returncode, blocked.stderr)
+assert not (home / 'unexpected-sudo').exists()
 assert not (workspace / 'Course').exists()
 value['revision'] = 2
 value['projects'][0]['path'] = str(home / 'disconnected course')
@@ -158,9 +167,10 @@ record.write_text(json.dumps(value))
 assert [s for s, _ in refs.checks(config)] == ['PASS', 'FAIL']
 assert not (home / 'disconnected course').exists()
 assert not (workspace / 'Course').exists()
+print('SDE_LEGACY_SETUP_REFERENCE_GUARD_LINUX_OK')
 print('SDE_SAVED_PROJECT_VALIDATION_STANDARD_USER_LINUX_OK')
 """
-        verified = run('/usr/bin/python3', '-c', probe, str(fixture / 'lib'), str(linked)).stdout
+        verified = run('/usr/bin/python3', '-c', probe, str(fixture / 'lib'), str(linked), str(script), str(fixture / 'Install-SkyviewStudentDev.sh')).stdout
         assert 'SDE_SAVED_PROJECT_VALIDATION_STANDARD_USER_LINUX_OK' in verified
         print(verified.strip())
         assert (source / '.git/config').read_bytes() == before_config

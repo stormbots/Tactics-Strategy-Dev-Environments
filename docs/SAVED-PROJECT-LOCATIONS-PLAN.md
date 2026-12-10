@@ -12,10 +12,11 @@ Implementation checkpoints below distinguish completed consumers from remaining 
 [Validation](../linux/Validate-SkyviewStudentDev.sh) and
 [Open workspace](../installer/src-tauri/src/main.rs) now use the native preference
 source, as described in the consumer checkpoints below.
-[Profile setup](../linux/Configure-SkyviewUser.sh) still uses independent defaults.
-Windows [repository setup](../windows/chocolatey/tools/Setup-SkyviewRepositories.ps1)
-also defaults to `C:\Development`. A Save button alone would leave some consumers
-using the old location and could permit a second clone there.
+[Profile setup](../linux/Configure-SkyviewUser.sh) and Windows
+[repository setup](../windows/chocolatey/tools/Setup-SkyviewRepositories.ps1) now
+accept only a freshly confirmed native default proposal. They refuse saved or
+unavailable references until the approved-context setup path is connected. Save
+must stay unavailable in the UI while that work remains.
 
 The [working-folder verification](PROJECT-LOCATIONS.md) now recognizes real Git
 repositories and linked worktrees. That establishes folder structure, not course-
@@ -509,9 +510,58 @@ work. Local fixtures cover protocol rejection, exact-case binding, real Git,
 changed-source results and configuration/access failures. Windows and real Mint
 execution must still pass native CI; these checks are not owner desktop UAT.
 
-Setup consumers still need approved-operation snapshots, destination identity
-checks and duplicate-clone prevention across every entry point. No Save UI is
+The legacy guards below refuse unsupported setup. Consuming saved locations in
+setup still needs approved-operation snapshots, destination identity checks and
+duplicate-clone prevention across every entry point. No Save UI is
 exposed by this increment, and no selective install or repair authority is added.
+
+## Default-only setup guards
+
+The GUI checks the native reference source before starting a modifying operation,
+before creating an operation journal or requesting privilege. Validation remains
+read-only and continues to use saved references. A saved or unavailable reference
+stops the default-only setup path with an explanation; it cannot authorize a
+fallback, clear an interruption, or imply that changes completed. This guard is
+a read-only prerequisite, not a frozen approval ticket or execution permit.
+
+Profile scripts independently require a fresh **Not saved / default proposal**
+result before changing workspace/editor settings. Resolve the default through the
+same native source used by validation and Open. Recheck before extension work and
+before each intended clone. Windows repository setup also applies this guard when
+invoked directly, and a `-Root` argument must match the native default; it cannot
+select an independent location. Capture the requested root before entering the
+coordinator and use a distinct repository-workspace variable so PowerShell's
+case-insensitive `$root` scope cannot mix project and coordination paths.
+
+The full Linux manual workflow performs the read-only guard before requesting
+sudo. Machine-only package operations keep their existing protected interfaces
+and safety gates. The Windows machine baseline retains its existing fixed shared
+`C:\Development` directory policy; these guards grant it no access to a saved
+user-selected path and no project-cloning authority. No selective installer or
+maintenance engine is introduced.
+
+If a choice becomes saved/unavailable after system work already started, profile
+and clone checks stop affected work. Existing package outcomes and journals remain
+truthful; there is no rollback, automatic reinstall or false completion. Initial
+profile refusal preserves editor/workspace settings. The required filename-
+visibility setting still applies in a normally admitted Windows profile phase;
+refusing an unsupported phase is not an acceptance waiver for hidden extensions.
+
+The adapter's internal `--setup-default` mode returns one literal default path
+only after the native source confirms first use. Saved/unavailable results exit
+75 with a plain explanation. No additional path argument, storage-root override,
+shell evaluation or saved-path forwarding into privileged code is accepted.
+Native and adapter tests cover default-only admission, saved/unavailable refusal,
+unchanged evidence and root mismatch. Inert boundary tests verify early script
+refusal; actual Windows/Mint ordinary-account fixtures must prove it with the
+installed native source, preserved work, and no alternate/default clone. The
+Linux manual-workflow fixture records any unexpected sudo attempt without running
+privileged work. Installer/profile processes are not killed to enforce deadlines.
+
+These checkpoints do not make preference reads atomic with a later clone. A
+reviewed saved-location snapshot, destination identity and change checks, actor-
+appropriate admission, and connected in-place follow-up remain required before
+Save is exposed. Unsupported saved-location setup deliberately stays unavailable.
 
 ## Identity and requirement policy
 

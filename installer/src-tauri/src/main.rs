@@ -219,6 +219,14 @@ fn run(
         lines.push(line);
     };
     let result = (|| -> Result<i32, String> {
+        #[cfg(any(windows, target_os = "linux"))]
+        if !matches!(op, Operation::Validate) {
+            if let Err(error) = sde_coordination::project_references::store::native::legacy_setup_default() {
+                proven_not_started = true;
+                emit(format!("SKYVIEW_EVENT|error|profile|{error}"));
+                return Ok(75);
+            }
+        }
         if matches!(op, Operation::Install | Operation::Update)
             && !preflight::before_operation(
                 &root,

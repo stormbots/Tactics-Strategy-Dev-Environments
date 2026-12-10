@@ -1,15 +1,18 @@
 param(
     [string]$Config = 'C:\ProgramData\SkyviewRobotics\repositories.csv',
-    [string]$Root = 'C:\Development'
+    [string]$Root
 )
+$requestedRepositoryWorkspace=$Root
 . (Join-Path $PSScriptRoot 'Coordination.ps1')
 try {
 Invoke-SkyviewCoordinated -Action {
 
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'ProjectReferences.ps1')
+$repositoryWorkspace=Get-SkyviewLegacySetupWorkspace -ExpectedRoot $requestedRepositoryWorkspace
 if (-not (Test-Path $Config)) { throw "Repository configuration not found: $Config" }
-New-Item -ItemType Directory -Path $Root -Force | Out-Null
+New-Item -ItemType Directory -Path $repositoryWorkspace -Force | Out-Null
 
 $Repos = Import-Csv $Config
 if (-not $Repos) {
@@ -23,7 +26,7 @@ foreach ($Repo in $Repos) {
     $Folder = if ($Repo.Folder) { $Repo.Folder } elseif ($Repo.Name) { $Repo.Name } else { [IO.Path]::GetFileNameWithoutExtension($Repo.Url) }
     if ($Folder -notmatch '^[a-zA-Z0-9_-][a-zA-Z0-9._-]*$' -or $Folder -eq '..') { throw "Invalid repository folder: $Folder" }
     if ($Repo.Url -notmatch '^(https://|git@)') { throw 'Unsupported repository URL.' }
-    $Destination = Join-Path $Root $Folder
+    $Destination = Join-Path $repositoryWorkspace $Folder
     if ((Test-Path $Destination) -and -not (Test-Path (Join-Path $Destination '.git'))) {
         Write-Warning "Existing folder preserved: $Destination"
         continue
@@ -34,6 +37,7 @@ foreach ($Repo in $Repos) {
         continue
     }
 
+    $null=Get-SkyviewLegacySetupWorkspace -ExpectedRoot $repositoryWorkspace
     Write-Host "Cloning $($Repo.Name) -> $Destination"
     $env:GIT_TERMINAL_PROMPT = '0'
     git clone -- $Repo.Url $Destination

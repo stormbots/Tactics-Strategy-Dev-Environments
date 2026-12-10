@@ -246,6 +246,20 @@ class Backends(unittest.TestCase):
         self.assertNotIn('recovery::submit', user)
         self.assertNotIn('journal::acknowledge', user)
         self.assertIn('../../installer/src-tauri/src/recovery_user.rs', self.text('coordination/src/lib.rs'))
+    def test_reference_guard_precedes_native_admission_and_profile_writes(self):
+        source=self.text('installer/src-tauri/src/main.rs')
+        run=source[source.index('fn run('):source.index('#[tauri::command]',source.index('fn run('))]
+        self.assertLess(run.index('legacy_setup_default()'),run.index('journal::Active::begin('))
+        self.assertLess(run.index('legacy_setup_default()'),run.index('process::elevated('))
+        for file,write in [('linux/Configure-SkyviewUser.sh','mkdir -p "$PROJECT_ROOT"'),
+                           ('windows/chocolatey/tools/Configure-SkyviewUser.ps1',"$explorer = 'HKCU:"),
+                           ('windows/chocolatey/tools/Setup-SkyviewRepositories.ps1','New-Item -ItemType Directory -Path $repositoryWorkspace')]:
+            text=self.text(file)
+            guard='--setup-default' if file.endswith('.sh') else 'Get-SkyviewLegacySetupWorkspace'
+            self.assertLess(text.index(guard),text.index(write))
+        installer=self.text('linux/Install-SkyviewStudentDev.sh')
+        self.assertLess(installer.index('--setup-default'),installer.index('  sudo -v'))
+
     def test_linux_integrity_manifest_matches_shipped_sources(self):
         entries = dict(line.split(None, 1)[::-1] for line in self.text('linux/SHA256SUMS').splitlines() if line.strip())
         self.assertTrue({'./Validate-SkyviewStudentDev.sh', './lib/coordination.py', './lib/coordination.sh', './lib/node_runtime.py', './lib/node_runtime_probe.cjs', './lib/application_locations.py', './lib/pycharm_location.py', './lib/editor_location.py', './lib/editor_identity.cjs', './lib/editor_preferences.py', './lib/editor_settings_probe.cjs', './lib/jsonc-parser/parser.js', './lib/jsonc-parser/scanner.js', './lib/jsonc-parser/LICENSE.md'}.issubset(entries))

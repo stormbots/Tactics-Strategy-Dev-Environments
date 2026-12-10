@@ -178,12 +178,42 @@ Set-Acl -LiteralPath $record -AclObject $acl
 if ((Get-SkyviewProjectReferences).status -cne 'saved') { throw 'Real native saved reference was unavailable.' }
 $checks=@(Get-SkyviewProjectReferenceChecks $list)
 if ($checks.Count -ne 2 -or @($checks | Where-Object Status -cne 'PASS').Count) { throw 'Saved standard-user worktree did not validate.' }
+function Invoke-RejectedWorkspaceStep([string]$Script,[string[]]$Options=@(),[string]$Message) {
+    $out=Join-Path $env:USERPROFILE ('rejected-'+[guid]::NewGuid().ToString('N')+'.stdout')
+    $err=$out+'.stderr'
+    $arguments=@('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$Script)+$Options
+    $quoted=@($arguments | ForEach-Object { '"'+(($_ -replace '(\\*)"','$1$1\"') -replace '(\\+)$','$1$1')+'"' }) -join ' '
+    # Do not impose a kill deadline on profile/installer workers. The intended
+    # rejection happens before any such work; even its negative control is kept.
+    $child=Start-Process 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -ArgumentList $quoted -PassThru -WindowStyle Hidden -RedirectStandardOutput $out -RedirectStandardError $err
+    try {
+        [void]$child.Handle
+        $child.WaitForExit()
+        $errorText=[regex]::Replace([IO.File]::ReadAllText($err),'\s+',' ')
+        if ($child.ExitCode -eq 0 -or $null -eq $child.ExitCode -or -not $errorText.Contains($Message)) { throw 'Workspace step did not reject the unsupported reference as expected.' }
+    } finally { $child.Dispose() }
+}
+$explorer='HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+Set-ItemProperty $explorer -Name HideFileExt -Type DWord -Value 1
+Invoke-RejectedWorkspaceStep -Script (Join-Path $PSScriptRoot 'Configure-SkyviewUser.ps1') -Message 'cannot use your saved workspace'
+if ((Get-ItemProperty $explorer).HideFileExt -ne 1) { throw 'Rejected profile step changed filename visibility.' }
+Set-ItemProperty $explorer -Name HideFileExt -Type DWord -Value 0
+$override=Join-Path $env:USERPROFILE 'unreviewed workspace'
+Invoke-RejectedWorkspaceStep -Script (Join-Path $PSScriptRoot 'Setup-SkyviewRepositories.ps1') -Options @('-Config',$list,'-Root',$override) -Message 'cannot use your saved workspace'
+if (Test-Path -LiteralPath $override) { throw 'Saved reference created an unreviewed root.' }
 $reference.revision=2
 $reference.projects[0].path=Join-Path $env:USERPROFILE 'disconnected course'
 [IO.File]::WriteAllText($record,($reference | ConvertTo-Json -Depth 5 -Compress),$utf8)
 $checks=@(Get-SkyviewProjectReferenceChecks $list)
 if ($checks.Count -ne 2 -or $checks[0].Status -cne 'PASS' -or $checks[1].Status -cne 'FAIL') { throw 'Disconnected reference fell back or falsely passed.' }
 if ((Test-Path -LiteralPath (Join-Path $workspace $projectId)) -or (Test-Path -LiteralPath (Join-Path 'C:\Development' $projectId))) { throw 'Validation created a default project clone.' }
+# This record belongs only to the newly created disposable account. Remove the
+# synthetic reference to exercise the remaining default-only root-override gate.
+Remove-Item -LiteralPath $record
+if ((Get-SkyviewProjectReferences).status -cne 'notSaved') { throw 'Synthetic first-use restoration failed.' }
+Invoke-RejectedWorkspaceStep -Script (Join-Path $PSScriptRoot 'Setup-SkyviewRepositories.ps1') -Options @('-Config',$list,'-Root',$override) -Message 'different folder'
+if (Test-Path -LiteralPath $override) { throw 'Default-only setup accepted a root override.' }
+Write-Output 'SDE_LEGACY_SETUP_REFERENCE_GUARD_WINDOWS_OK'
 Write-Output 'SDE_SAVED_PROJECT_VALIDATION_STANDARD_USER_WINDOWS_OK'
 if ((Get-FileHash $dirty).Hash -cne $dirtyHash -or (Get-FileHash (Join-Path $source '.git/config')).Hash -cne $localConfig -or (Get-FileHash $gitConfig).Hash -cne $beforeGit) { throw 'Read-only project inspection changed student files/configuration.' }
 Write-Output 'SDE_PROJECT_WORKTREE_STANDARD_USER_WINDOWS_OK'

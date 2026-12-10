@@ -481,6 +481,47 @@ fn projection(roots: &Roots) -> Projection {
     }
 }
 
+/// Read-only legacy-path prerequisite, never an execution permit or a reviewed
+/// saved-location snapshot. Every modifying consumer still needs its existing
+/// approval, admission and fresh destination checks.
+#[derive(Debug)]
+pub enum LegacySetupError {
+    SavedReference,
+    Unavailable(Unavailable),
+}
+
+impl std::fmt::Display for LegacySetupError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::SavedReference => "This setup path cannot use your saved workspace yet. Your saved choice has been kept. Open SDE and create a support report before trying setup again.",
+            Self::Unavailable(Unavailable::NormalUserRequired) => "Run workspace setup without administrator privileges. Open SDE from your normal account.",
+            Self::Unavailable(_) => "SDE could not read your workspace choice. Check access to your account files and create a support report. This profile step has not changed your workspace or editor.",
+        })
+    }
+}
+
+fn legacy_setup_default_at(roots: &Roots) -> Result<PathBuf, LegacySetupError> {
+    match observe_roots(roots) {
+        preferences::State::NotSaved => {
+            default_workspace(roots).map_err(LegacySetupError::Unavailable)
+        }
+        preferences::State::Saved(_) => Err(LegacySetupError::SavedReference),
+        preferences::State::Unavailable(reason) => Err(LegacySetupError::Unavailable(reason)),
+    }
+}
+
+/// Only confirmed first use can enter the unchanged default-only setup path.
+/// Saved/unavailable references cannot authorize a fallback or a clone. The
+/// returned path is data; it cannot approve setup or replace operation context.
+pub fn legacy_setup_default() -> Result<PathBuf, LegacySetupError> {
+    if !platform::ordinary_user() {
+        return Err(LegacySetupError::Unavailable(
+            Unavailable::NormalUserRequired,
+        ));
+    }
+    legacy_setup_default_at(&roots().map_err(LegacySetupError::Unavailable)?)
+}
+
 pub struct CliResponse {
     pub json: String,
     pub exit_code: i32,
@@ -873,6 +914,49 @@ Set-Acl -LiteralPath $env:SDE_PROFILE_OWNER_FIXTURE_PATH -AclObject $acl
     }
 
     #[test]
+    fn legacy_setup_uses_only_confirmed_defaults_and_refuses_saved_or_invalid_state() {
+        let f = Fixture::new();
+        let roots = fixture_roots(&f);
+        assert_eq!(
+            legacy_setup_default_at(&roots).unwrap(),
+            default_workspace(&roots).unwrap()
+        );
+        assert!(!roots.local_data.exists());
+        let captured = review_roots(&roots).unwrap();
+        assert!(matches!(
+            save_review(captured, &f.bytes()),
+            Ok(SaveOutcome::Committed(_))
+        ));
+        let path = record_path(&roots);
+        let before = fs::read(&path).unwrap();
+        assert!(matches!(
+            legacy_setup_default_at(&roots),
+            Err(LegacySetupError::SavedReference)
+        ));
+        assert_eq!(fs::read(&path).unwrap(), before);
+        fs::write(&path, b"unreadable reference").unwrap();
+        assert!(matches!(
+            legacy_setup_default_at(&roots),
+            Err(LegacySetupError::Unavailable(Unavailable::InvalidRecord))
+        ));
+        assert_eq!(fs::read(path).unwrap(), b"unreadable reference");
+    }
+
+    #[test]
+    fn legacy_setup_cannot_infer_first_use_from_unavailable_storage() {
+        let f = Fixture::new();
+        let mut roots = fixture_roots(&f);
+        roots.local_data = roots
+            .profile
+            .with_file_name("missing-redirected-legacy-data");
+        assert!(matches!(
+            legacy_setup_default_at(&roots),
+            Err(LegacySetupError::Unavailable(_))
+        ));
+        assert!(!roots.local_data.exists());
+    }
+
+    #[test]
     fn native_projection_matches_shared_validator_protocol_vectors() {
         let vectors: serde_json::Value = serde_json::from_str(include_str!(
             "../../../../tests/fixtures/project-reference-protocol.json"
@@ -941,6 +1025,12 @@ Set-Acl -LiteralPath $env:SDE_PROFILE_OWNER_FIXTURE_PATH -AclObject $acl
             assert_eq!(response.exit_code, 75);
             assert_eq!(value["reason"], "normalUserRequired");
             assert!(matches!(review(), Err(SaveError::NormalUserRequired)));
+            assert!(matches!(
+                legacy_setup_default(),
+                Err(LegacySetupError::Unavailable(
+                    Unavailable::NormalUserRequired
+                ))
+            ));
             assert!(matches!(
                 observe(),
                 preferences::State::Unavailable(Unavailable::NormalUserRequired)

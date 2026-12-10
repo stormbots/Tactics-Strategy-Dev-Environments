@@ -145,7 +145,30 @@ def checks(config, collect=observe, inspect_project=project_location.inspect):
     return result
 
 
+class SetupUnavailable(Exception):
+    pass
+
+
+def setup_default(collect=observe):
+    """Read-only prerequisite. This does not approve setup or freeze a location."""
+    value = collect()
+    if value['status'] == 'saved':
+        raise SetupUnavailable('This setup path cannot use your saved workspace yet. Your saved choice has been kept. Open SDE and create a support report before trying setup again.')
+    if value['status'] != 'notSaved' and value['reason'] == 'normalUserRequired':
+        raise SetupUnavailable('Run workspace setup without administrator privileges. Open SDE from your normal account.')
+    if value['status'] != 'notSaved':
+        raise SetupUnavailable('SDE could not read your workspace choice. Check access to your account files and create a support report. This profile step has not changed your workspace or editor.')
+    return value['workspace']
+
+
 if __name__ == '__main__':
+    if sys.argv[1:] == ['--setup-default']:
+        try:
+            print(setup_default())
+        except SetupUnavailable as error:
+            print(f'SKYVIEW_EVENT|error|profile|{error}', file=sys.stderr)
+            raise SystemExit(75)
+        raise SystemExit(0)
     if len(sys.argv) != 3 or sys.argv[1] != '--validate-config':
         raise SystemExit(2)
     results = checks(sys.argv[2])
