@@ -29,6 +29,8 @@
     "allow-inspect-self-update",
     "allow-set-self-update-paused",
     "allow-run-operation",
+    "allow-prepare-setup-review",
+    "allow-discard-setup-review",
     "allow-open-destination",
     "allow-check-application",
     "allow-check-tools",

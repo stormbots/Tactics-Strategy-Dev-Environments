@@ -8,6 +8,7 @@ mod editor_location;
 mod launch_outcome;
 mod journal;
 mod preflight;
+mod setup_review;
 mod process;
 mod protocol;
 mod recovery_acknowledgment;
@@ -169,6 +170,7 @@ fn run(
     run_id: String,
     check_updates: bool,
     acknowledged_uncertainty: bool,
+    setup_context: Option<sde_coordination::project_references::store::native::legacy::Review>,
 ) -> Result<Report, String> {
     if uuid::Uuid::parse_str(&run_id).is_err() {
         return Err("Invalid operation identifier.".into());
@@ -227,6 +229,16 @@ fn run(
                 return Ok(75);
             }
         }
+        if !matches!(op, Operation::Validate) {
+            let checked = setup_context.as_ref()
+                .ok_or_else(|| "Review setup again before starting this change.".to_string())
+                .and_then(|context| context.recheck());
+            if let Err(error) = checked {
+                proven_not_started = true;
+                emit(format!("SKYVIEW_EVENT|error|profile|{error}"));
+                return Ok(75);
+            }
+        }
         if matches!(op, Operation::Install | Operation::Update)
             && !preflight::before_operation(
                 &root,
@@ -238,6 +250,13 @@ fn run(
             return Ok(75);
         }
         if !matches!(op, Operation::Validate) {
+            if let Some(context) = setup_context.as_ref() {
+                if let Err(error) = context.recheck() {
+                    proven_not_started = true;
+                    emit(format!("SKYVIEW_EVENT|error|profile|{error}"));
+                    return Ok(75);
+                }
+            }
             // Read-only preflight denial above must not replace an earlier
             // incident or create a new recovery/restart requirement.
             journal = Some(journal::Active::begin(&app, &run_id, op, &log)?);
@@ -269,6 +288,14 @@ fn run(
                     emit(format!("SKYVIEW_EVENT|error|system|System setup stopped (exit {code}). Review the last package error in Show details, then retry."));
                 }
                 return Ok(code);
+            }
+            // Package work may already have completed. Refusal here keeps its
+            // real journal/outcome; it must never claim the whole run not_started.
+            if let Some(context) = setup_context.as_ref() {
+                if let Err(error) = context.recheck() {
+                    emit(format!("SKYVIEW_EVENT|error|profile|{error}"));
+                    return Ok(75);
+                }
             }
             #[cfg(windows)]
             let user = process::script(&root, "chocolatey/tools/Configure-SkyviewUser.ps1");
@@ -378,6 +405,7 @@ async fn inspect_system(
             uuid::Uuid::new_v4().to_string(),
             false,
             false,
+            None,
         )
     })
     .await
@@ -386,13 +414,21 @@ async fn inspect_system(
 #[tauri::command]
 async fn run_operation(
     app: tauri::AppHandle,
+    window: tauri::WebviewWindow,
     state: tauri::State<'_, Busy>,
+    reviews: tauri::State<'_, setup_review::Reviews>,
     operation: Operation,
     run_id: String,
     check_updates: bool,
     acknowledged_uncertainty: bool,
+    setup_review_id: Option<String>,
 ) -> Result<Report, String> {
+    if window.label() != "main" { return Err("Use the main SDE window to start an operation.".into()); }
     let guard = state.enter()?;
+    let setup_context = if matches!(operation, Operation::Validate) {
+        if setup_review_id.is_some() { return Err("Validation does not use a setup review.".into()); }
+        None
+    } else { Some(setup_review::take(&reviews, operation, setup_review_id.as_deref())?) };
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = guard;
         run(
@@ -401,6 +437,7 @@ async fn run_operation(
             run_id,
             check_updates,
             acknowledged_uncertainty,
+            setup_context,
         )
     })
     .await
@@ -641,6 +678,7 @@ fn main() {
     });
     builder
         .manage(Busy::default())
+        .manage(setup_review::Reviews::default())
         .manage(recovery_state::Views::default())
         .manage(history_views::Views::default())
         .manage(updates::Checks::default())
@@ -671,6 +709,8 @@ fn main() {
             updates::check_application,
             updates::check_tools,
             updates::open_release,
+            setup_review::prepare_setup_review,
+            setup_review::discard_setup_review,
             preflight::check_operation_preflight
         ])
         .on_window_event(|window, event| {

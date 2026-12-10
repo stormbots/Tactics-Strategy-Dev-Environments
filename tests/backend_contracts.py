@@ -260,6 +260,23 @@ class Backends(unittest.TestCase):
         installer=self.text('linux/Install-SkyviewStudentDev.sh')
         self.assertLess(installer.index('--setup-default'),installer.index('  sudo -v'))
 
+    def test_gui_setup_confirmation_consumes_and_rechecks_native_context_before_profile(self):
+        source = self.text('installer/src-tauri/src/main.rs')
+        command = source.split('async fn run_operation(', 1)[1].split('#[derive(Deserialize)]', 1)[0]
+        self.assertIn('window.label() != "main"', command)
+        self.assertIn('setup_review::take(&reviews, operation, setup_review_id.as_deref())?', command)
+        run = source.split('fn run(', 1)[1].split('#[tauri::command]', 1)[0]
+        self.assertLess(run.index('context.recheck()'), run.index('journal::Active::begin('))
+        after_system = run.split('let code = match process::elevated(', 1)[1]
+        self.assertLess(after_system.index('context.recheck()'), after_system.index('record.stage(journal::Stage::Profile)'))
+        late_check = after_system.split('if let Some(context) = setup_context.as_ref()', 1)[1].split('#[cfg(windows)]', 1)[0]
+        self.assertNotIn('proven_not_started = true', late_check)
+        registry = self.text('installer/src-tauri/src/setup_review.rs')
+        slot = self.text('installer/src-tauri/src/setup_review/slot.rs')
+        self.assertRegex(slot, r'self\s*\.pending\s*\.take\(\)')
+        self.assertIn('legacy::review()?', registry)
+        self.assertNotIn('path: String', registry)
+
     def test_linux_integrity_manifest_matches_shipped_sources(self):
         entries = dict(line.split(None, 1)[::-1] for line in self.text('linux/SHA256SUMS').splitlines() if line.strip())
         self.assertTrue({'./Validate-SkyviewStudentDev.sh', './lib/coordination.py', './lib/coordination.sh', './lib/node_runtime.py', './lib/node_runtime_probe.cjs', './lib/application_locations.py', './lib/pycharm_location.py', './lib/editor_location.py', './lib/editor_identity.cjs', './lib/editor_preferences.py', './lib/editor_settings_probe.cjs', './lib/jsonc-parser/parser.js', './lib/jsonc-parser/scanner.js', './lib/jsonc-parser/LICENSE.md'}.issubset(entries))

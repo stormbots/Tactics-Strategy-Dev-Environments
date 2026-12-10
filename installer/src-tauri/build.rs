@@ -57,6 +57,8 @@ fn main() {
             "inspect_self_update",
             "set_self_update_paused",
             "run_operation",
+            "prepare_setup_review",
+            "discard_setup_review",
             "open_destination",
             "check_application",
             "check_tools",

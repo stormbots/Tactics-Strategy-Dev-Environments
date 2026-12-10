@@ -78,6 +78,7 @@ export async function operate(
   acknowledgedUncertainty: boolean,
   emit: (line: string) => void,
   lease?: ReadSequence,
+  setupReviewId?: string,
 ): Promise<Report> {
   if (native) {
     const run = () =>
@@ -86,6 +87,7 @@ export async function operate(
         runId: id,
         checkUpdates,
         acknowledgedUncertainty,
+        ...(setupReviewId === undefined ? {} : { setupReviewId }),
       });
     return mode === "validate" ? nativeRead(run, lease) : run();
   }

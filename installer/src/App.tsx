@@ -1,4 +1,5 @@
 import { withNativeReadSequence, type ReadSequence } from "./nativeReadQueue";
+import { prepareSetupReview, discardSetupReview } from "./setupReview";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import {
@@ -214,10 +215,11 @@ export default function App() {
   const [accessReviewSnapshot, setAccessReviewSnapshot] =
     useState<Report | null>(null);
   const [outcome, setOutcome] = useState<OperationOutcome | null>(null);
-  const reviewed = useRef<{ mode: OperationKind; fingerprint: string } | null>(
+  const reviewed = useRef<{ mode: OperationKind; fingerprint: string; setupReviewId?: string } | null>(
     null,
   );
   const [reviewGeneration, setReviewGeneration] = useState(0);
+  const [reviewWorkspace, setReviewWorkspace] = useState<string | null>(null);
   const validationRequest = useRef(0);
   const recoveryRequest = useRef(0);
   const maintenanceRequest = useRef(0);
@@ -228,7 +230,13 @@ export default function App() {
   >("overview");
   const navigationVersion = useRef(0);
   const accessOverviewNavigation = useRef<number | null>(null);
+  function forgetSetupReview() {
+    const id = reviewed.current?.setupReviewId;
+    if (id) void discardSetupReview(id).catch((error) => { if (mounted.current) setNotice(String(error)); });
+    reviewed.current = null;
+  }
   function navigate(next: typeof page) {
+    if (native) forgetSetupReview();
     navigationVersion.current++;
     setPage(next);
   }
@@ -524,8 +532,24 @@ export default function App() {
       else resultHeading.current?.focus();
     }
   }, [s.stage]);
-  function openReview(mode: OperationKind, safety: RecoveryState | null) {
+  async function openReview(mode: OperationKind, safety: RecoveryState | null, lease?: ReadSequence) {
+    forgetSetupReview();
+    setReviewWorkspace(null);
+    const navigation = navigationVersion.current;
+    let context;
+    try {
+      context = native ? await prepareSetupReview(mode, lease) : undefined;
+    } catch (error) {
+      if (mounted.current && navigation === navigationVersion.current) setNotice(String(error));
+      return false;
+    }
+    if (!mounted.current || navigation !== navigationVersion.current) {
+      if (context) void discardSetupReview(context.reviewId).catch(() => {});
+      return false;
+    }
+    setReviewWorkspace(context?.workspace ?? null);
     reviewed.current = {
+      setupReviewId: context?.reviewId,
       mode,
       fingerprint: reviewFingerprint(mode, {
         ...latestReviewContext.current,
@@ -537,6 +561,7 @@ export default function App() {
     setPreviewOpen(mode === "update");
     setReviewRepair(mode === "repair");
     setPage("overview");
+    return true;
   }
   async function start(
     selected: Mode,
@@ -551,13 +576,13 @@ export default function App() {
       selected === "validate" && keepAccessReview && (page === "validation" || page === "overview");
     accessOverviewNavigation.current = inAccessReview && page === "overview" ? navigation : null;
     setFocusedPrimary(null);
-    setReadSequencePending(selected === "validate");
+    setReadSequencePending(selected === "validate" || native);
     try {
       await withNativeReadSequence(async (readLease) => {
         const fresh = await refreshRecovery(readLease);
         if (!mounted.current) return;
         if (navigation !== navigationVersion.current) {
-          reviewed.current = null;
+          forgetSetupReview();
           setInstallPreflightOpen(false);
           setPreviewOpen(false);
           setReviewRepair(false);
@@ -568,7 +593,7 @@ export default function App() {
           return;
         }
         if (selected !== "validate" && recoveryNeedsAttention(fresh)) {
-          reviewed.current = null;
+          forgetSetupReview();
           setPendingOperation(selected);
           setPreviewOpen(false);
           setInstallPreflightOpen(false);
@@ -592,7 +617,7 @@ export default function App() {
             !reviewed.current ||
             reviewed.current.mode !== selected
           ) {
-            openReview(selected, fresh);
+            await openReview(selected, fresh, readLease);
             return;
           }
           const current = reviewFingerprint(selected, {
@@ -600,18 +625,19 @@ export default function App() {
             recovery: fresh,
           });
           if (reviewed.current.fingerprint !== current) {
-            openReview(selected, fresh);
-            setNotice(
+            if (await openReview(selected, fresh, readLease)) setNotice(
               "The reviewed findings or scope changed. Review the current details and confirm again; no operation has started.",
             );
             return;
           }
         }
+        const setupReviewId = reviewed.current?.setupReviewId;
         const before = [...s.checks];
         if (inAccessReview)
           setAccessReviewSnapshot((previous) => previous ?? observedReport);
         else setAccessReviewSnapshot(null);
-        reviewed.current = null;
+        if (selected === "validate") forgetSetupReview();
+        else reviewed.current = null;
         setOutcome(null);
         setPreviewOpen(false);
         setInstallPreflightOpen(false);
@@ -627,6 +653,8 @@ export default function App() {
         acceptingLines.current = true;
         dispatch({ type: "start", mode: selected });
         try {
+          const continuation: [lease?: ReadSequence, setupReviewId?: string] =
+            native && selected !== "validate" ? [readLease, setupReviewId] : readLease ? [readLease] : [];
           const report = await operate(
             selected,
             runId.current,
@@ -640,7 +668,7 @@ export default function App() {
               )
                 dispatch({ type: "line", line });
             },
-            ...(readLease ? ([readLease] as const) : ([] as const)),
+            ...continuation,
           );
           if (!mounted.current || request !== validationRequest.current) return;
           acceptingLines.current = false;
@@ -781,7 +809,7 @@ export default function App() {
   }, [reviewRepair]);
   function cancelReview() {
     navigationVersion.current++;
-    reviewed.current = null;
+    forgetSetupReview();
     setFocusedPrimary(null);
     setInstallPreflightOpen(false);
     setPreviewOpen(false);
@@ -1056,6 +1084,7 @@ export default function App() {
                         </li>
                       ))}
                   </ul>
+                  {reviewWorkspace && <p>Project workspace: <code>{reviewWorkspace}</code></p>}
                   <PreflightReview
                     key={reviewGeneration}
                     operation="install"
@@ -1068,6 +1097,8 @@ export default function App() {
                   />
                 </>
               ) : previewOpen ? (
+                <>
+                {reviewWorkspace && <p>Project workspace: <code>{reviewWorkspace}</code></p>}
                 <ToolUpdatePreview
                   key={reviewGeneration}
                   data={discovery}
@@ -1079,6 +1110,7 @@ export default function App() {
                   }
                   onCancel={cancelReview}
                 />
+                </>
               ) : reviewRepair ? (
                 <>
                   <h2 id="next-step-heading" tabIndex={-1}>
@@ -1103,6 +1135,7 @@ export default function App() {
                       ))}
                   </ul>
                   <p>{modes.repair.description}</p>
+                  {reviewWorkspace && <p>Project workspace: <code>{reviewWorkspace}</code></p>}
                   <button
                     className="primary"
                     disabled={busy}

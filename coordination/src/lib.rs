@@ -1062,3 +1062,7 @@ mod tests {
         assert_eq!(installation_at(&f.path).unwrap_err(), Error::Interrupted);
     }
 }
+
+#[cfg(test)]
+#[path = "../../installer/src-tauri/src/setup_review/slot.rs"]
+mod setup_review_slot_tests;
