@@ -420,13 +420,24 @@ mod tests {
             reviewed.recheck_at(&other),
             Err(ReviewError::Changed)
         ));
+        // Missing data under the profile is valid first use, not a disconnected
+        // external location. Keep that distinction explicit in this fixture.
+        assert!(matches!(
+            observe_roots(&other),
+            preferences::State::NotSaved
+        ));
+        assert!(!other.local_data.exists());
         let redirected = Roots {
             profile: roots.profile.clone(),
-            local_data: roots.profile.join("disconnected").join("data"),
+            local_data: roots.profile.with_file_name("disconnected-data"),
         };
         assert!(matches!(
+            observe_roots(&redirected),
+            preferences::State::Unavailable(Unavailable::Storage)
+        ));
+        assert!(matches!(
             review_at(&redirected, &["Course"]),
-            Err(ReviewError::Preference(_))
+            Err(ReviewError::Preference(Unavailable::Storage))
         ));
         assert!(!workspace.join("Course").exists());
         assert!(!redirected.local_data.exists());
