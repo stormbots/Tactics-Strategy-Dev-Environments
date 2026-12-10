@@ -618,6 +618,39 @@ configuration bounds, privileged public-call refusal, Unix replacement/link/acce
 cases and Windows retained-handle sharing. They establish SDK observation behavior;
 they do not establish an approved saved-location setup workflow or owner UAT.
 
+## Default-only GUI review binding
+
+The existing Install, Repair and Update review now requests a retained native
+source context before showing confirmation. It displays that context's default
+workspace. The main-window API accepts only the operation, not a caller path,
+account root, configuration source or privilege override. Saved/unavailable
+references still refuse the legacy setup path rather than falling back.
+
+An opaque one-use ID resolves the native context for that exact operation.
+Preparing a new review replaces the old context; cancellation drops only its
+matching ID. A stale cancellation cannot discard a newer review. Missing,
+superseded, replayed or wrong-operation IDs cannot start a change. Navigating away
+from a native review discards it; a late preparation response is discarded too.
+Validation needs no setup review and cannot consume one as execution authority.
+The shared application busy guard prevents preparing a new context during work.
+
+The native runner consumes the context, checks its current account roots,
+confirmed-default source and retained profile/source-anchor identities before
+journaling or requesting privileges, and rechecks the same context after system
+work immediately before the profile phase. A refusal before work remains
+not-started. If package work already occurred, a later refusal preserves its
+journal and real outcome; it does not claim that the whole operation never ran.
+Original native admission, recovery, package, trust and authorization gates apply.
+
+This connects reference-source review for the current default-only GUI path. It
+does not authorize saved-location setup, freeze project configuration or pin all
+project destinations. The default workspace may be absent at review because the
+original full setup creates it under its existing approval. Safe reviewed
+creation, destination races/duplicate clones and the approved saved-location
+modifying consumer remain separate required work. A source-context ID is not a
+native execution permit. The full SDK destination review remains read-only, and
+Save remains unavailable.
+
 ## Native boundaries and operation snapshots
 
 Add only narrow, main-window commands for inspection and explicit user-reference
