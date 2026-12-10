@@ -10,6 +10,7 @@ mod journal;
 mod preflight;
 mod setup_review;
 mod process;
+mod streaming;
 mod protocol;
 mod recovery_acknowledgment;
 mod recovery_context;
@@ -195,6 +196,7 @@ fn run(
     let mut proven_not_started = false;
     let mut lines: Vec<String> = Vec::new();
     let mut validation_collected_at = None;
+    let mut context_changed = false;
     let mut emit = |line: String| {
         let line = protocol::redact(&line);
         validation_collected_at = protocol::validation_time(
@@ -301,23 +303,39 @@ fn run(
                 }
             }
             #[cfg(windows)]
-            let user = process::script(&root, "chocolatey/tools/Configure-SkyviewUser.ps1");
+            let mut user = process::script(&root, "chocolatey/tools/Configure-SkyviewUser.ps1");
             #[cfg(not(windows))]
-            let user = process::script(&root, "Configure-SkyviewUser.sh");
+            let mut user = process::script(&root, "Configure-SkyviewUser.sh");
             if let Some(record) = journal.as_mut() {
                 record.stage(journal::Stage::Profile)?;
             }
-            let code = process::stream(user, &mut emit)?;
+            #[cfg(windows)]
+            user.arg("-FrozenProjects");
+            #[cfg(not(windows))]
+            user.arg("--frozen-projects");
+            let input = setup_context.as_ref().ok_or("Setup review is unavailable.")?.profile_input();
+            let code = process::stream_input(user, input, &mut emit)?;
             if code != 0 {
                 emit(format!("SKYVIEW_EVENT|error|profile|Your editor or workspace could not be configured (exit {code}). Review details and retry."));
                 return Ok(code);
+            }
+        }
+        if !matches!(op, Operation::Validate) {
+            if let Some(context) = setup_context.as_ref() {
+                if let Err(error) = context.recheck() {
+                    context_changed = true;
+                    emit(format!("SKYVIEW_EVENT|error|profile|{error}"));
+                }
             }
         }
         if let Some(record) = journal.as_mut() {
             record.stage(journal::Stage::Validation)?;
         }
         emit("SKYVIEW_EVENT|progress|95|Validating your development environment".into());
-        process::stream(validation(&root, check_updates), &mut emit)
+        let collected = process::stream(validation(&root, check_updates), &mut emit)?;
+        // Fresh findings remain available, but changed scope cannot certify the
+        // earlier operation merely because the new configuration validates.
+        if context_changed && collected == 0 { Ok(75) } else { Ok(collected) }
     })();
     let code = match result {
         Ok(code) => code,

@@ -118,3 +118,7 @@ $global:LASTEXITCODE = 0
 # The production profile/validator also runs in Windows PowerShell 5.1.
 & 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Test-ProjectReferences.ps1')
 if ($LASTEXITCODE -ne 0) { throw 'Windows PowerShell 5.1 project-reference contracts failed.' }
+
+& (Join-Path $PSScriptRoot 'Test-ProfileProjects.ps1')
+& 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Test-ProfileProjects.ps1')
+if ($LASTEXITCODE -ne 0) { throw 'Windows PowerShell 5.1 frozen-project contracts failed.' }

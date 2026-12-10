@@ -1,3 +1,5 @@
+param([switch]$FrozenProjects)
+$useFrozenProjectInput=$FrozenProjects.IsPresent
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Coordination.ps1')
 try {
@@ -12,6 +14,11 @@ if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))
 $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
 . (Join-Path $PSScriptRoot 'ProjectReferences.ps1')
 $workspace=Get-SkyviewLegacySetupWorkspace
+$reviewedProjectRows=@()
+if ($useFrozenProjectInput) {
+    . (Join-Path $PSScriptRoot 'ProfileProjects.ps1')
+    $reviewedProjectRows=@(Read-SkyviewProfileInput)
+}
 Event progress 82 'Configuring your workspace and editor'
 New-Item -ItemType Directory -Path $workspace -Force | Out-Null
 Event phase git 'Your Git preferences are preserved, including choices left unset.'
@@ -24,9 +31,13 @@ if (-not (Test-Path $codium)) { $codium = (Get-Command codium -ErrorAction Stop)
 $null=Get-SkyviewLegacySetupWorkspace -ExpectedRoot $workspace
 Install-SkyviewMissingEditorExtensions -Codium $codium -ListPath (Join-Path $PSScriptRoot 'extensions.txt')
 Event phase settings 'Your VSCodium preferences are preserved, including an empty file or the choice to use defaults.'
-$config = 'C:\ProgramData\SkyviewRobotics\repositories.csv'
-if (-not (Test-Path $config)) { $config = Join-Path $PSScriptRoot 'repositories.csv' }
-& (Join-Path $PSScriptRoot 'Setup-SkyviewRepositories.ps1') -Config $config -Root $workspace
+if ($useFrozenProjectInput) {
+    & (Join-Path $PSScriptRoot 'Setup-SkyviewRepositories.ps1') -ReviewedProjects $reviewedProjectRows -Root $workspace
+} else {
+    $config = 'C:\ProgramData\SkyviewRobotics\repositories.csv'
+    if (-not (Test-Path $config)) { $config = Join-Path $PSScriptRoot 'repositories.csv' }
+    & (Join-Path $PSScriptRoot 'Setup-SkyviewRepositories.ps1') -Config $config -Root $workspace
+}
 Event progress 94 'Your workspace is configured'
 
 }

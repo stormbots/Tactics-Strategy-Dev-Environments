@@ -2,10 +2,8 @@ use crate::protocol::redact;
 use sde_coordination::safety::known_backend_completion as backend_finished;
 use std::io::Write;
 use std::{
-    io::{BufRead, BufReader},
     path::{Path, PathBuf},
-    process::{Command, Stdio},
-    sync::mpsc,
+    process::Command,
 };
 
 pub fn hidden(cmd: &mut Command) -> &mut Command {
@@ -95,88 +93,22 @@ fn stream_status(
             StreamFailure::Spawn(error) | StreamFailure::AfterSpawn(error) => error,
         })
 }
-#[derive(Debug)]
-struct StreamResult {
-    status: std::process::ExitStatus,
-    capture_complete: bool,
-}
-#[derive(Debug)]
-enum StreamFailure {
-    Spawn(std::io::Error),
-    AfterSpawn(std::io::Error),
+use crate::streaming::{StreamFailure, StreamResult};
+
+pub fn stream_input(
+    cmd: Command,
+    input: Vec<u8>,
+    mut on_line: impl FnMut(String),
+) -> Result<i32, String> {
+    crate::streaming::stream(cmd, |line| on_line(redact(&line)), Some(input))
+        .map(|result| result.status.code().unwrap_or(1))
+        .map_err(|error| error.to_string())
 }
 fn stream_status_detailed(
-    mut cmd: Command,
+    cmd: Command,
     mut on_line: impl FnMut(String),
 ) -> Result<StreamResult, StreamFailure> {
-    cmd.stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    let mut child = hidden(&mut cmd).spawn().map_err(|error| {
-        StreamFailure::Spawn(std::io::Error::new(
-            error.kind(),
-            format!("Could not start the provisioning process: {error}"),
-        ))
-    })?;
-    let (tx, rx) = mpsc::channel();
-    let out = child.stdout.take().unwrap();
-    let err = child.stderr.take().unwrap();
-    let a = tx.clone();
-    let first = std::thread::spawn(move || {
-        let mut complete = true;
-        for line in BufReader::new(out).split(b'\n') {
-            if let Ok(bytes) = line {
-                if std::str::from_utf8(&bytes).is_err() {
-                    complete = false;
-                }
-                let s = String::from_utf8_lossy(&bytes)
-                    .trim_end_matches('\r')
-                    .to_owned();
-                if a.send(s).is_err() {
-                    return false;
-                }
-            } else {
-                return false;
-            }
-        }
-        complete
-    });
-    let second = std::thread::spawn(move || {
-        let mut complete = true;
-        for line in BufReader::new(err).split(b'\n') {
-            if let Ok(bytes) = line {
-                if std::str::from_utf8(&bytes).is_err() {
-                    complete = false;
-                }
-                let s = String::from_utf8_lossy(&bytes)
-                    .trim_end_matches('\r')
-                    .to_owned();
-                if tx.send(s).is_err() {
-                    return false;
-                }
-            } else {
-                return false;
-            }
-        }
-        complete
-    });
-    for line in rx {
-        on_line(redact(&line));
-    }
-    let first_complete = first.join().unwrap_or(false);
-    let second_complete = second.join().unwrap_or(false);
-    child
-        .wait()
-        .map(|status| StreamResult {
-            status,
-            capture_complete: first_complete && second_complete,
-        })
-        .map_err(|error| {
-            StreamFailure::AfterSpawn(std::io::Error::new(
-                error.kind(),
-                format!("Could not confirm provisioning process completion: {error}"),
-            ))
-        })
+    crate::streaming::stream(cmd, |line| on_line(redact(&line)), None)
 }
 
 fn coordinated_stream(cmd: Command, mut on_line: impl FnMut(String)) -> Result<i32, String> {

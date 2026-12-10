@@ -11,8 +11,12 @@ use slot::Slot;
 pub struct Context {
     reference: legacy::Review,
     configuration: configuration::Snapshot,
+    profile_input: Vec<u8>,
 }
 impl Context {
+    pub fn profile_input(&self) -> Vec<u8> {
+        self.profile_input.clone()
+    }
     pub fn recheck(&self) -> Result<(), String> {
         self.reference.recheck()?;
         self.configuration.recheck()?;
@@ -59,9 +63,16 @@ pub async fn prepare_setup_review(
             .clear();
         let reference = legacy::review()?;
         let configuration = configuration::capture(&crate::backend(&app)?)?;
+        let profile_input = sde_coordination::project_references::configuration::profile_input(
+            configuration.projects(),
+        )
+        .map_err(|_| {
+            "SDE could not prepare the reviewed project list. Review setup again.".to_string()
+        })?;
         let context = Context {
             reference,
             configuration,
+            profile_input,
         };
         context.recheck()?;
         let project_count = context.configuration.projects().len();

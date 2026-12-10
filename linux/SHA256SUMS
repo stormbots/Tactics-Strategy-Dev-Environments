@@ -1,4 +1,4 @@
-80f28842b67dcb18507ace73d6533523b93e36cd5460a79f504986270701dc02  ./Install-SkyviewStudentDev.sh
+a9fe5252508a8dce21b4be0a45edd743b305a27ec88bd9d265e8278f0fef39c5  ./Install-SkyviewStudentDev.sh
 8bd3b24f629473c00c65d6d34510a83bb7f31d7a2065a2a9f41266dd5ae4d1a4  ./README.md
 6ee25ea1e3f92eefe879dba40175a7bdcb272afabe6b2b7b2a548f77b315b426  ./Update-SkyviewStudentDev.sh
 6cf4e084b47f33c9b02ef79279d157833868f8f70514169a768be353ee328fea  ./VERSION
@@ -9,7 +9,7 @@ c580d7f0a67232da85117f7ed6b8351ce7c1703d435439293d56cc975508104f  ./lib/common.s
 b9201d55564727728fffbc1047041b5eef9a8cd62e7c9f9e64645ad81514a827  ./repositories.csv
 990a1c208d02d283512c480c5e262aca6f61925799b3ca4aaa4b9091bfeb21af  ./systemd/skyview-student-dev-update.service
 bf093aebdc461592347cf379499c8579dfd3f22892299794bf4ba4209138ee08  ./systemd/skyview-student-dev-update.timer
-dd23707f3e7d20b2280596d29de80c6210a2f8382e522d1733d18f3f885abe27  Configure-SkyviewUser.sh
+12493fb67df5258de4a69f75bd14ab448030c280a1f17304ad0fcf55cbdf881c  Configure-SkyviewUser.sh
 382283abb61393d9b5b43ae6eb508d70a2b713484991d0ea8a0676b4355b2ace  ./lib/tool_records.py
 111e2423f6a355e2e13d8d68f0b6c83ed165d2fc0ac6bafeb9e60c2ed501cfe1  ./lib/schedule.py
 11ff4d71991336c5bb06cf2733a451cf7c4d90d9201cfbf640c5774e14fb237e  ./lib/coordination.py
@@ -30,3 +30,4 @@ b8131a410a784a418bc804fac126a51b0e7a12178fd899baa18b8424432e3cf4  ./lib/pycharm_
 27b9ed576aa7693ede4c865440716f52ff98dd7aa05f2111edf060dc260fae8a  ./lib/application_locations.py
 e3ade3c149f58cd292625e49bc15f8b11fd4b46c19fc202f9bc668ac00f2a144  ./lib/project_location.py
 3762cdad1eb2c40cd92e8ba7ab3ec4d06e6a7d07b51034ac47abb0d279a74207  ./lib/project_references.py
+1eba87b21d28b8c3f0d9e1cdca1deb0d346884fa6eea1934402c07140899f524  ./lib/profile_projects.py

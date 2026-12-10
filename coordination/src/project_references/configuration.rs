@@ -14,7 +14,9 @@ pub enum Error {
     Project,
 }
 
+#[derive(serde::Serialize)]
 pub struct Project {
+    #[serde(rename = "projectId")]
     id: String,
     url: String,
     branch: Option<String>,
@@ -191,6 +193,28 @@ pub fn decode(bytes: &[u8], platform: Platform) -> Result<Vec<Project>, Error> {
     Ok(projects)
 }
 
+/// Frozen profile data, never an operation permit. No workspace, source path,
+/// root, executable or bypass flag can be serialized by this producer.
+pub fn profile_input(projects: &[Project]) -> Result<Vec<u8>, Error> {
+    #[derive(serde::Serialize)]
+    struct Input<'a> {
+        schema: u32,
+        projects: &'a [Project],
+    }
+    if projects.len() > MAX_ROWS {
+        return Err(Error::Size);
+    }
+    let bytes = serde_json::to_vec(&Input {
+        schema: 1,
+        projects,
+    })
+    .map_err(|_| Error::Encoding)?;
+    if bytes.len() > 262_144 {
+        return Err(Error::Size);
+    }
+    Ok(bytes)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -272,6 +296,37 @@ mod tests {
             Platform::Linux
         )
         .is_err());
+    }
+    #[test]
+    fn frozen_input_matches_shared_worker_vectors_and_has_no_authority_fields() {
+        let fixture: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/profile-project-input.json"
+        ))
+        .unwrap();
+        for vector in fixture["valid"].as_array().unwrap() {
+            let platform = if vector["platform"] == "windows" {
+                Platform::Windows
+            } else {
+                Platform::Linux
+            };
+            let projects = decode(vector["csv"].as_str().unwrap().as_bytes(), platform).unwrap();
+            let bytes = profile_input(&projects).unwrap();
+            assert_eq!(
+                std::str::from_utf8(&bytes).unwrap(),
+                vector["wire"].as_str().unwrap()
+            );
+        }
+        let mut too_many = Vec::new();
+        for _ in 0..257 {
+            too_many.extend(
+                decode(
+                    b"name,url,branch,enabled\nCourse,https://example.test,,true\n",
+                    Platform::Linux,
+                )
+                .unwrap(),
+            );
+        }
+        assert_eq!(profile_input(&too_many), Err(Error::Size));
     }
     #[test]
     fn bytes_and_rows_are_bounded_and_an_empty_header_only_list_is_valid() {
