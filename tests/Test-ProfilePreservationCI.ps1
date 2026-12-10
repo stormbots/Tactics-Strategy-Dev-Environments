@@ -92,11 +92,23 @@ if ((Get-SkyviewProjectLocation $source).status -cne 'verified') { throw 'Real s
 if ((Get-SkyviewProjectLocation $linked).status -cne 'verified') { throw 'Real standard-user worktree did not verify.' }
 if ((Get-SkyviewProjectLocation (Join-Path $PSScriptRoot 'foreign repository')).status -cne 'incomplete') { throw 'Git ownership trust refusal was bypassed.' }
 . (Join-Path $PSScriptRoot 'ProjectReferences.ps1')
-$first=Get-SkyviewProjectReferences
+# Observe the original production query once; do not replace or retry its result.
+$script:referenceOriginalQuery=(Get-Command Invoke-SkyviewEditorQuery -CommandType Function).ScriptBlock
+$script:referenceFirstQuery=$null
+$script:referenceQueryCount=0
+function Invoke-SkyviewEditorQuery([string]$Executable,[string[]]$Arguments,[int]$TimeoutMs,[string[]]$RemoveEnvironment=@()) {
+    $script:referenceQueryCount++
+    $result=& $script:referenceOriginalQuery $Executable $Arguments $TimeoutMs $RemoveEnvironment
+    $script:referenceFirstQuery=$result
+    return $result
+}
+try { $first=Get-SkyviewProjectReferences }
+finally { Set-Item -Path Function:Invoke-SkyviewEditorQuery -Value $script:referenceOriginalQuery }
+if ($script:referenceQueryCount -ne 1) { throw 'Expected exactly one real native preference query.' }
 if ($first.status -cne 'notSaved' -or $first.workspace -cne 'C:\Development') {
     # Only bounded synthetic-account metadata, never raw command output, paths,
     # ACL/SID dumps, environment contents or retained owner evidence.
-    $native=Invoke-SkyviewEditorQuery 'C:\Program Files\Skyview Dev Setup\skyview-dev-setup.exe' @('--project-preferences-json') 6000
+    $native=$script:referenceFirstQuery
     $wireStatus='unreadable';$wireReason='unreadable';$wireFields=0;$wireDefault=$false
     try {
         $wire=$native.Text | ConvertFrom-Json -ErrorAction Stop
