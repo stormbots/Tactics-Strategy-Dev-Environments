@@ -12,7 +12,7 @@ $user = 'SdeProfile' + [guid]::NewGuid().ToString('N').Substring(0,6)
 $created = $false
 New-Item -ItemType Directory $fixture | Out-Null
 try {
-    foreach ($name in @('Configure-SkyviewUser.ps1','EditorExtensions.ps1','EditorLocation.ps1','ProjectLocation.ps1','Coordination.ps1','Setup-SkyviewRepositories.ps1','settings.json')) {
+    foreach ($name in @('Configure-SkyviewUser.ps1','EditorExtensions.ps1','EditorLocation.ps1','ProjectLocation.ps1','ProjectReferences.ps1','Coordination.ps1','Setup-SkyviewRepositories.ps1','settings.json')) {
         Copy-Item (Join-Path $backend $name) $fixture
         if ((Get-FileHash (Join-Path $fixture $name)).Hash -cne (Get-FileHash (Join-Path $backend $name)).Hash) { throw 'Profile code copy changed.' }
     }
@@ -91,6 +91,100 @@ $localConfig=(Get-FileHash (Join-Path $source '.git/config')).Hash
 if ((Get-SkyviewProjectLocation $source).status -cne 'verified') { throw 'Real standard-user repository did not verify.' }
 if ((Get-SkyviewProjectLocation $linked).status -cne 'verified') { throw 'Real standard-user worktree did not verify.' }
 if ((Get-SkyviewProjectLocation (Join-Path $PSScriptRoot 'foreign repository')).status -cne 'incomplete') { throw 'Git ownership trust refusal was bypassed.' }
+. (Join-Path $PSScriptRoot 'ProjectReferences.ps1')
+# Observe the original production query once; do not replace or retry its result.
+$script:referenceOriginalQuery=(Get-Command Invoke-SkyviewEditorQuery -CommandType Function).ScriptBlock
+$script:referenceFirstQuery=$null
+$script:referenceQueryCount=0
+function Invoke-SkyviewEditorQuery([string]$Executable,[string[]]$Arguments,[int]$TimeoutMs,[string[]]$RemoveEnvironment=@()) {
+    $script:referenceQueryCount++
+    $result=& $script:referenceOriginalQuery $Executable $Arguments $TimeoutMs $RemoveEnvironment
+    $script:referenceFirstQuery=$result
+    return $result
+}
+try { $first=Get-SkyviewProjectReferences }
+finally { Set-Item -Path Function:Invoke-SkyviewEditorQuery -Value $script:referenceOriginalQuery }
+if ($script:referenceQueryCount -ne 1) { throw 'Expected exactly one real native preference query.' }
+if ($first.status -cne 'notSaved' -or $first.workspace -cne 'C:\Development') {
+    # Only bounded synthetic-account metadata, never raw command output, paths,
+    # ACL/SID dumps, environment contents or retained owner evidence.
+    $native=$script:referenceFirstQuery
+    $wireStatus='unreadable';$wireReason='unreadable';$wireFields=0;$wireDefault=$false
+    try {
+        $wire=$native.Text | ConvertFrom-Json -ErrorAction Stop
+        $wireFields=@($wire.PSObject.Properties).Count
+        if ($wire.status -cin @('notSaved','saved','unavailable')) { $wireStatus=$wire.status }
+        if ($wire.reason -cin @('notSaved','saved','normalUserRequired','unsupportedPath','storageUnavailable','invalidRecord','changed')) { $wireReason=$wire.reason }
+        $wireDefault=$wire.workspace -ceq 'C:\Development'
+    } catch { }
+    $self=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    function Get-ReferenceOwnerClass([string]$Sid) {
+        if ($Sid -ceq $self) { return 'self' }
+        if ($Sid -ceq 'S-1-5-18') { return 'system' }
+        if ($Sid -ceq 'S-1-5-32-544') { return 'administrators' }
+        if ($Sid -ceq 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464') { return 'servicing' }
+        return 'other'
+    }
+    $roots=@()
+    foreach ($kind in @('UserProfile','LocalApplicationData')) {
+        $path=[Environment]::GetFolderPath($kind)
+        for ($depth=0; $depth -lt 16 -and $path; $depth++) {
+            $ownerClass='unavailable';$present=$false;$foreignModify=0;$reparse=$false
+            try {
+                $item=Get-Item -LiteralPath $path -Force -ErrorAction Stop
+                $present=$item.PSIsContainer
+                $reparse=[bool]($item.Attributes -band [IO.FileAttributes]::ReparsePoint)
+                $acl=Get-Acl -LiteralPath $path -ErrorAction Stop
+                $ownerClass=Get-ReferenceOwnerClass ($acl.GetOwner([Security.Principal.SecurityIdentifier]).Value)
+                $mask=if ($depth -eq 0) { 0x500d0156 } else { 0x500d0040 }
+                foreach ($rule in $acl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])) {
+                    if ($rule.AccessControlType -ne 'Allow' -or ($rule.PropagationFlags -band [Security.AccessControl.PropagationFlags]::InheritOnly)) { continue }
+                    $class=Get-ReferenceOwnerClass $rule.IdentityReference.Value
+                    $trusted=$class -in @('self','system','administrators') -or ($depth -gt 0 -and $class -eq 'servicing')
+                    if (-not $trusted -and ([long]$rule.FileSystemRights -band $mask)) { $foreignModify++ }
+                }
+            } catch { }
+            $roots+=@{kind=$kind;depth=$depth;present=$present;ownerClass=$ownerClass;foreignModify=$foreignModify;reparse=$reparse}
+            $parent=[IO.Directory]::GetParent($path)
+            if ($null -eq $parent) { break };$path=$parent.FullName
+        }
+    }
+    $diagnostic=[ordered]@{schema=1;adapterStatus=$first.status;adapterReason=$first.reason;nativeExit=$native.Code;nativeBytes=[Text.Encoding]::UTF8.GetByteCount($native.Text);wireStatus=$wireStatus;wireReason=$wireReason;wireFields=$wireFields;wireDefaultMatches=$wireDefault;executablePresent=(Test-Path -LiteralPath 'C:\Program Files\Skyview Dev Setup\skyview-dev-setup.exe' -PathType Leaf);roots=$roots}
+    Write-Output ('SDE_REFERENCE_FIRST_USE_DIAGNOSTIC|'+($diagnostic | ConvertTo-Json -Depth 4 -Compress))
+    throw 'Real native first-use source did not verify.'
+}
+# Synthetic standard-user account only; no owner-machine preference is touched.
+$workspace=Join-Path $env:USERPROFILE 'chosen workspace'
+New-Item -ItemType Directory $workspace | Out-Null
+$projectId='Selected-'+[guid]::NewGuid().ToString('N')
+$list=Join-Path $env:USERPROFILE 'validation-repositories.csv'
+[IO.File]::WriteAllText($list,"Name,Url,Folder`nCourse,https://example.invalid/course,$projectId`n",$utf8)
+$base=Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'org.skyviewrobotics.devsetup'
+$store=Join-Path $base 'project-locations'
+New-Item -ItemType Directory $store -Force | Out-Null
+$sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+$sddl="O:${sid}D:P(A;;FA;;;${sid})(A;;FA;;;SY)(A;;FA;;;BA)"
+foreach ($directory in @($base,$store)) {
+    $acl=New-Object Security.AccessControl.DirectorySecurity
+    $acl.SetSecurityDescriptorSddlForm($sddl)
+    Set-Acl -LiteralPath $directory -AclObject $acl
+}
+$record=Join-Path $store 'references.json'
+$reference=[ordered]@{schema=1;platform='windows';revision=1;workspace=$workspace;projects=@([ordered]@{projectId=$projectId;path=$linked})}
+[IO.File]::WriteAllText($record,($reference | ConvertTo-Json -Depth 5 -Compress),$utf8)
+$acl=New-Object Security.AccessControl.FileSecurity
+$acl.SetSecurityDescriptorSddlForm($sddl)
+Set-Acl -LiteralPath $record -AclObject $acl
+if ((Get-SkyviewProjectReferences).status -cne 'saved') { throw 'Real native saved reference was unavailable.' }
+$checks=@(Get-SkyviewProjectReferenceChecks $list)
+if ($checks.Count -ne 2 -or @($checks | Where-Object Status -cne 'PASS').Count) { throw 'Saved standard-user worktree did not validate.' }
+$reference.revision=2
+$reference.projects[0].path=Join-Path $env:USERPROFILE 'disconnected course'
+[IO.File]::WriteAllText($record,($reference | ConvertTo-Json -Depth 5 -Compress),$utf8)
+$checks=@(Get-SkyviewProjectReferenceChecks $list)
+if ($checks.Count -ne 2 -or $checks[0].Status -cne 'PASS' -or $checks[1].Status -cne 'FAIL') { throw 'Disconnected reference fell back or falsely passed.' }
+if ((Test-Path -LiteralPath (Join-Path $workspace $projectId)) -or (Test-Path -LiteralPath (Join-Path 'C:\Development' $projectId))) { throw 'Validation created a default project clone.' }
+Write-Output 'SDE_SAVED_PROJECT_VALIDATION_STANDARD_USER_WINDOWS_OK'
 if ((Get-FileHash $dirty).Hash -cne $dirtyHash -or (Get-FileHash (Join-Path $source '.git/config')).Hash -cne $localConfig -or (Get-FileHash $gitConfig).Hash -cne $beforeGit) { throw 'Read-only project inspection changed student files/configuration.' }
 Write-Output 'SDE_PROJECT_WORKTREE_STANDARD_USER_WINDOWS_OK'
 Write-Output 'SDE_PROFILE_PRESERVATION_WINDOWS_OK'

@@ -10,9 +10,9 @@ Implementation checkpoints below distinguish completed consumers from remaining 
 ## The problem to solve together
 
 [Validation](../linux/Validate-SkyviewStudentDev.sh) and
-[profile setup](../linux/Configure-SkyviewUser.sh) still use independent default
-paths. [Open workspace](../installer/src-tauri/src/main.rs) now uses the native
-preference source, as described in the Open consumer checkpoint below.
+[Open workspace](../installer/src-tauri/src/main.rs) now use the native preference
+source, as described in the consumer checkpoints below.
+[Profile setup](../linux/Configure-SkyviewUser.sh) still uses independent defaults.
 Windows [repository setup](../windows/chocolatey/tools/Setup-SkyviewRepositories.ps1)
 also defaults to `C:\Development`. A Save button alone would leave some consumers
 using the old location and could permit a second clone there.
@@ -147,7 +147,8 @@ The [file observer](../coordination/src/project_references/store.rs) reads only
 The caller must choose its fixed per-account application storage directory;
 never accept this directory from IPC, project content or a saved preference.
 The file observer itself grants no application action. The Open consumer below
-uses the native account layer; script consumers remain outstanding.
+uses the native account layer; validator adapters also consume its fixed CLI.
+Setup still needs approved operation-context integration.
 It adds no Save, provisioning, repair or default-location behavior.
 
 The public observer requires an ordinary account. It distinguishes:
@@ -194,8 +195,8 @@ from low-level file fixtures on privileged CI hosts. Actual Windows execution
 and supported Mint ownership remain required native evidence. A managed local
 workspace with foreign-owned namespace ancestors is intentionally refused; do
 not relax the production owner checks to make such a fixture pass. The persistence
-and native-account layers below implement writes and bootstrap. Validation/setup
-consumers and the connected Save UI remain open implementation work. The Open
+and native-account layers below implement writes and bootstrap. Approved setup
+integration and the connected Save UI remain open implementation work. The Open
 consumer is described below.
 
 ## Internal preference-save foundation
@@ -281,7 +282,8 @@ use the account's OS local-data resolver, verify the resulting existing base,
 and pass it as literal data. Do not use roaming storage for machine-local folder
 paths. Never accept the base from IPC, project files or a preference record.
 The facade itself grants no application action. Native Open now consumes it
-through the account resolver; validation/setup script integration remains open.
+through the account resolver; validators use its fixed CLI. Approved setup
+integration remains open.
 
 The application-data base must already exist, be owned by this account and deny
 foreign modification. It can allow read-only access; the preference child must
@@ -317,9 +319,9 @@ invalid existing stores, private first-save/update under a readable base,
 invalid payloads without creation, competing first-use reviews, replaced bases,
 unsafe child permissions and public elevation refusal. Native execution remains
 required; the local workspace's foreign-owned namespace restriction is unchanged.
-The native-account layer below adds base bootstrap. Shared validation/Open/setup
-resolution, fresh folder inspection and the connected UI remain open. Expose no
-Save before those are ready.
+The native-account layer below adds base bootstrap. Validation and Open consumers
+are described below. Approved setup, fresh Save inspection and the connected UI
+remain open. Expose no Save before those are ready.
 
 ## Native account resolver, bootstrap and read-only command
 
@@ -336,8 +338,23 @@ fall back. Redundant trailing separators in Linux OS directory variables are
 removed; dot segments and saved reference paths are never normalized. No process,
 shell expansion, profile script or directory search runs.
 
-The current-account profile and existing local-data anchor must pass the account
-directory checks. If the intended root is absent under the verified profile,
+The OS-reported profile and existing local-data anchor use separate checks.
+On Windows, the profile anchor may be owned by this account, SYSTEM or
+Administrators. It must still be a plain directory with no untrusted modification
+rights. Native Windows CI observed an Administrators-owned profile with a
+current-account-owned LocalAppData directory; requiring direct account ownership
+of both incorrectly produced `storageUnavailable` before first-use validation.
+This profile exception applies only to the current token's OS-known-folder path.
+The local-data base, SDE application directory, private preference directory and
+record still require current-account ownership. No ownership or ACL repair occurs.
+Linux HOME retains its existing account-ownership rule.
+
+A native review records whether its existing anchor is the OS profile or account
+data, and retains that distinction through fresh checks and explicit Save.
+Every created child uses the strict private/current-account policy. Resolving
+the OS target again must match both the captured profile path and local-data
+target; an old review cannot switch to a different profile with the same data root.
+If the intended root is absent under the verified profile,
 capture a bounded chain of missing components, including SDE's fixed identifier.
 Reads and review report first use without creating that chain. A missing
 redirected root outside the profile is unavailable; an existing, verified
@@ -382,7 +399,11 @@ the bootstrap chain, starts maintenance or acknowledges an interruption.
 
 Library cases cover bootstrap without writes, private explicit Save, stale and
 competing reviews, redirected roots, malformed/unavailable projections, bounded
-depth, argument routing, native OS roots and identifier agreement. Existing
+depth, argument routing, native OS roots and identifier agreement. Windows
+regressions cover an Administrators-owned profile through read/review/Cancel and
+explicit first Save; the same owner remains refused for local-data/application/
+private directories. Foreign-writable profiles stay unavailable, replaced profile
+anchors invalidate reviews, and a changed OS profile cannot reuse a review. Existing
 installed Windows/Linux recovery fixtures additionally invoke the real command
 while holding the operation gate, require elevated refusal with no workspace,
 reject extra arguments and retain original journal assertions. Timeouts apply
@@ -433,9 +454,64 @@ filesystem for store integration; this managed workspace correctly refuses its
 foreign-owned filesystem ancestors. The independent read-only folder probes run
 locally without relaxing the preference-store policy.
 
-Validation and setup still need the common reference and approved operation
-context. Save remains unavailable in the UI until those consumers are safe. This
+Validators now consume the common reference as described below. Setup still
+needs approved operation-context binding. Save remains unavailable in the UI
+until every consumer is safe. This
 increment does not complete the connected location workflow or its UAT criteria.
+
+## Validator consumers
+
+Windows and Linux validators now collect the native account source through the
+fixed installed application's `--project-preferences-json` command. They do not
+read the saved file themselves, reconstruct its storage root, expand a command
+from a reference, or select a different account. The existing bounded diagnostic
+runner enforces six seconds, strict UTF-8 and 32 KiB output. A missing/older app,
+failed command, unavailable result or unsupported protocol cannot select a default.
+
+Both adapters validate the eight-field protocol, source/status/exit-code pairing,
+revision and fingerprint, literal platform paths and unique case-sensitive project
+IDs. The CLI's canonical compact JSON is part of this internal protocol: require
+its exact field order, escaping and representation after decoding. This catches
+unknown or duplicate fields even on Windows PowerShell, whose JSON reader can
+otherwise discard duplicates. Shared positive/negative vectors are checked by
+both adapters, and a native Rust test asserts that the producer still emits the
+accepted representation. A future wire-format change must update all consumers.
+
+A confirmed unsaved state selects the native default proposal; a saved state
+selects its workspace and explicit project bindings. A configured project without
+an explicit binding uses its name beneath that selected workspace. Reject unsafe
+IDs and joined paths. A bound project may be outside the workspace. Do not check a
+similarly named default folder when that binding is disconnected or unreadable.
+
+Check workspace access without writing or scanning recursively. Project locations
+also need plain-directory access before the Git query. Project checks still use
+the existing actual-Git-root verifier, including linked worktrees and
+Git's ordinary ownership/trust policy. A stored path alone cannot pass a check.
+Keep the existing configured-project requiredness policy for this increment;
+course identity, optional project classification and separate readiness cards
+remain outstanding. Configuration reads are bounded; unreadable or unsupported
+lists add a failed required check rather than implying that every project passed.
+
+Collect the related findings before emitting them, then observe the preference
+source again. If it changed, replace these results with incomplete-check findings
+in the same output. Unavailable evidence stays failed/incomplete; it cannot become
+an absence, a readiness pass or permission to install software. Other validation
+results and their required failure counts remain intact. The GUI explains these
+access, source-change and project-list findings as diagnostic review, with no
+package-repair action inferred from the location message. New guidance cases are
+registered separately; original assertion fingerprints remain unchanged.
+
+The Windows package and Mint installer ship the new adapters; integrity coverage
+is retained. Disposable ordinary-account fixtures exercise the actual installed
+native command and validator adapter for first use, an explicit saved worktree,
+and a disconnected binding without creating another clone or changing student
+work. Local fixtures cover protocol rejection, exact-case binding, real Git,
+changed-source results and configuration/access failures. Windows and real Mint
+execution must still pass native CI; these checks are not owner desktop UAT.
+
+Setup consumers still need approved-operation snapshots, destination identity
+checks and duplicate-clone prevention across every entry point. No Save UI is
+exposed by this increment, and no selective install or repair authority is added.
 
 ## Identity and requirement policy
 

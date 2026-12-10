@@ -112,3 +112,9 @@ Write-Host 'PowerShell parsing and real validator exit contract passed.'
 $global:LASTEXITCODE = 0
 & (Join-Path $PSScriptRoot 'Test-ProjectLocation.ps1')
 $global:LASTEXITCODE = 0
+
+& (Join-Path $PSScriptRoot 'Test-ProjectReferences.ps1')
+$global:LASTEXITCODE = 0
+# The production profile/validator also runs in Windows PowerShell 5.1.
+& 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Test-ProjectReferences.ps1')
+if ($LASTEXITCODE -ne 0) { throw 'Windows PowerShell 5.1 project-reference contracts failed.' }

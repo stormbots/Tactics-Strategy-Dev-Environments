@@ -1057,5 +1057,106 @@ class ProjectWorkingFolders(unittest.TestCase):
             self.assertTrue(lines[0].startswith('SKYVIEW_EVENT|validation|'+('PASS' if code==0 else 'FAIL')+'|'))
 
 
+
+
+class SavedProjectReferenceValidation(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import json
+        module('editor_location')
+        module('project_location')
+        cls.references = module('project_references')
+        cls.vectors = json.loads((ROOT / 'tests/fixtures/project-reference-protocol.json').read_text())
+
+    def setUp(self):
+        import json
+        self.json = json
+        self.temp = tempfile.TemporaryDirectory(prefix='sde references café ')
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name).resolve()
+        self.workspace = self.root / 'selected workspace'
+        self.workspace.mkdir()
+        self.repo = self.root / 'external course clone'
+        subprocess.run(['git', 'init', '-q', str(self.repo)], check=True, capture_output=True)
+        self.config = self.root / 'repositories.csv'
+        self.config.write_text('name,url,branch,enabled\nCourse,https://example.invalid/course,,true\n')
+        self.value = dict(schema=1,status='saved',source='savedReference',reason='saved',revision=1,
+                          fingerprint='a'*64,workspace=str(self.workspace),projects=[dict(projectId='Course',path=str(self.repo))])
+
+    def test_shared_native_wire_vectors(self):
+        from types import SimpleNamespace
+        for vector in self.vectors:
+            if vector['platform'] != 'linux': continue
+            with self.subTest(vector['name']):
+                value = self.references.decode(SimpleNamespace(code=vector['code'],text=vector['text'] * vector.get('repeat',1)))
+                self.assertEqual(value['status'], vector['expected'])
+                if vector['expected'] == 'unavailable':
+                    self.assertIsNone(value['workspace']);self.assertEqual(value['projects'], [])
+
+    def test_only_fixed_native_command_and_timeout_are_used(self):
+        from types import SimpleNamespace
+        calls=[]
+        def run(args, timeout):
+            calls.append((args, timeout))
+            return SimpleNamespace(code=-1,text='')
+        with patch.object(self.references,'normal_user',return_value=True):
+            self.assertEqual(self.references.observe(run)['status'],'unavailable')
+        self.assertEqual(calls,[(['/usr/bin/skyview-dev-setup','--project-preferences-json'],6)])
+        with patch.object(self.references,'normal_user',return_value=False):
+            self.assertEqual(self.references.observe(run)['reason'],'normalUserRequired')
+        self.assertEqual(len(calls),1)
+
+    def test_case_sensitive_explicit_bindings_and_default_joins(self):
+        self.assertEqual(self.references.project_path(self.value,'Course'),str(self.repo))
+        self.assertEqual(self.references.project_path(self.value,'course'),str(self.workspace/'course'))
+        self.assertIsNone(self.references.project_path(self.value,'../Course'))
+        self.assertIsNone(self.references.project_path(self.references.unavailable(),'Course'))
+
+    def test_selected_real_repository_verifies_without_creating_old_default(self):
+        with patch.object(self.references.project_location,'normal_user',return_value=True):
+            results=self.references.checks(self.config,collect=lambda:self.value)
+        self.assertEqual([s for s,_ in results],['PASS','PASS'])
+        self.assertFalse((self.workspace/'Course').exists())
+        self.assertFalse((self.root/'Development').exists())
+        self.assertEqual(self.config.read_text(),'name,url,branch,enabled\nCourse,https://example.invalid/course,,true\n')
+
+    def test_unavailable_record_never_invokes_git_or_proposes_default(self):
+        calls=[]
+        results=self.references.checks(self.config,collect=self.references.unavailable,
+                                      inspect_project=lambda p:calls.append(p))
+        self.assertEqual([s for s,_ in results],['FAIL','FAIL']);self.assertEqual(calls,[])
+
+    def test_replaced_reference_discards_passes_in_place(self):
+        values=iter([self.value,dict(self.value,revision=2)])
+        results=self.references.checks(self.config,collect=lambda:next(values),inspect_project=lambda p:dict(status='verified'))
+        self.assertEqual([s for s,_ in results],['FAIL','FAIL'])
+        self.assertTrue(all('changed during' in message for _,message in results))
+
+    def test_disconnected_binding_does_not_check_an_old_default_clone(self):
+        self.value['projects'][0]['path']=str(self.root/'disconnected')
+        old=self.workspace/'Course';old.mkdir()
+        with patch.object(self.references.project_location,'normal_user',return_value=True):
+            results=self.references.checks(self.config,collect=lambda:self.value)
+        self.assertEqual([s for s,_ in results],['PASS','FAIL'])
+        self.assertTrue(old.is_dir());self.assertFalse((self.root/'disconnected').exists())
+
+    def test_linked_binding_is_not_treated_as_a_plain_selected_folder(self):
+        alias = self.root / 'linked alias'
+        alias.symlink_to(self.repo, target_is_directory=True)
+        self.value['projects'][0]['path'] = str(alias)
+        calls = []
+        results = self.references.checks(self.config, collect=lambda:self.value,
+                                         inspect_project=lambda p:calls.append(p))
+        self.assertEqual([s for s,_ in results], ['PASS','FAIL'])
+        self.assertEqual(calls, [])
+        self.assertTrue(alias.is_symlink())
+
+    def test_unknown_config_and_unreadable_workspace_stay_failed(self):
+        self.config.write_text('unknown,header\n')
+        self.value['workspace']=str(self.root/'disconnected')
+        results=self.references.checks(self.config,collect=lambda:self.value)
+        self.assertEqual([s for s,_ in results],['FAIL','FAIL'])
+
+
 if __name__ == "__main__":
     unittest.main()

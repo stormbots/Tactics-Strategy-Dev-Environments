@@ -23,9 +23,34 @@ struct Roots {
     local_data: PathBuf,
 }
 
+#[derive(Clone, Copy, Debug)]
+enum AnchorKind {
+    OsProfile,
+    AccountData,
+}
+
+impl AnchorKind {
+    fn check(self, file: &File) -> Result<(), Unavailable> {
+        match self {
+            #[cfg(windows)]
+            Self::OsProfile => platform::profile_directory(file),
+            _ => platform::account_directory(file),
+        }
+    }
+
+    fn identity(self, path: &Path) -> Result<String, Unavailable> {
+        ancestors(path)?;
+        let file = platform::open(path, true).map_err(|_| Unavailable::Storage)?;
+        self.check(&file)?;
+        platform::identity(&file)
+    }
+}
+
 #[derive(Debug)]
 struct Plan {
+    profile: PathBuf,
     anchor: PathBuf,
+    anchor_kind: AnchorKind,
     identity: String,
     missing: Vec<OsString>,
     app_data: PathBuf,
@@ -54,9 +79,10 @@ fn plan(roots: &Roots) -> Result<Plan, Unavailable> {
     if !safe(&roots.profile) || !safe(&roots.local_data) {
         return Err(Unavailable::UnsupportedPath);
     }
-    // A configured HOME or redirected local-data root must still be owned by
-    // this account and deny foreign modification. No account impersonation.
-    preferences::account_directory_identity(&roots.profile)?;
+    // The native Windows known-folder profile may be owned by its trusted
+    // Profile Service. Linux HOME and all local application-data directories
+    // still require current-account ownership. No account impersonation.
+    AnchorKind::OsProfile.identity(&roots.profile)?;
     let app_data = roots.local_data.join(APPLICATION_ID);
     if !safe(&app_data) {
         return Err(Unavailable::UnsupportedPath);
@@ -66,9 +92,10 @@ fn plan(roots: &Roots) -> Result<Plan, Unavailable> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => false,
         Err(_) => return Err(Unavailable::Storage),
     };
-    let (mut anchor, components) = if local_exists {
+    let (mut anchor, mut anchor_kind, components) = if local_exists {
         (
             roots.local_data.clone(),
+            AnchorKind::AccountData,
             vec![OsString::from(APPLICATION_ID)],
         )
     } else {
@@ -89,26 +116,29 @@ fn plan(roots: &Roots) -> Result<Plan, Unavailable> {
         if components.len() > MAX_PENDING_COMPONENTS {
             return Err(Unavailable::UnsupportedPath);
         }
-        (roots.profile.clone(), components)
+        (roots.profile.clone(), AnchorKind::OsProfile, components)
     };
-    let mut identity = preferences::account_directory_identity(&anchor)?;
+    let mut identity = anchor_kind.identity(&anchor)?;
     for (index, name) in components.iter().enumerate() {
         let child = anchor.join(name);
         match fs::symlink_metadata(&child) {
             Ok(_) => {
                 let child_identity = preferences::account_directory_identity(&child)?;
-                if preferences::account_directory_identity(&anchor)? != identity {
+                if anchor_kind.identity(&anchor)? != identity {
                     return Err(Unavailable::Changed);
                 }
                 anchor = child;
+                anchor_kind = AnchorKind::AccountData;
                 identity = child_identity;
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                if preferences::account_directory_identity(&anchor)? != identity {
+                if anchor_kind.identity(&anchor)? != identity {
                     return Err(Unavailable::Changed);
                 }
                 return Ok(Plan {
+                    profile: roots.profile.clone(),
                     anchor,
+                    anchor_kind,
                     identity,
                     missing: components[index..].to_vec(),
                     app_data,
@@ -118,7 +148,9 @@ fn plan(roots: &Roots) -> Result<Plan, Unavailable> {
         }
     }
     Ok(Plan {
+        profile: roots.profile.clone(),
         anchor,
+        anchor_kind,
         identity,
         missing: Vec::new(),
         app_data,
@@ -135,7 +167,9 @@ fn observe_roots(roots: &Roots) -> preferences::State {
     } else {
         preferences::State::NotSaved
     };
-    if preferences::account_directory_identity(&observed.anchor)
+    if observed
+        .anchor_kind
+        .identity(&observed.anchor)
         .ok()
         .as_ref()
         != Some(&observed.identity)
@@ -169,7 +203,10 @@ fn review_roots(roots: &Roots) -> Result<Review, SaveError> {
     } else {
         None
     };
-    if preferences::account_directory_identity(&plan.anchor).map_err(|_| SaveError::Storage)?
+    if plan
+        .anchor_kind
+        .identity(&plan.anchor)
+        .map_err(|_| SaveError::Storage)?
         != plan.identity
     {
         return Err(SaveError::Conflict);
@@ -187,9 +224,14 @@ pub fn save(review: Review, bytes: &[u8]) -> Result<SaveOutcome, SaveError> {
 }
 
 fn save_current(review: Review, bytes: &[u8], current: &Roots) -> Result<SaveOutcome, SaveError> {
-    if current.local_data.join(APPLICATION_ID) != review.plan.app_data {
+    if current.profile != review.plan.profile
+        || current.local_data.join(APPLICATION_ID) != review.plan.app_data
+    {
         return Err(SaveError::Conflict);
     }
+    AnchorKind::OsProfile
+        .identity(&current.profile)
+        .map_err(|_| SaveError::Storage)?;
     save_review(review, bytes)
 }
 
@@ -200,20 +242,18 @@ fn save_review(review: Review, bytes: &[u8]) -> Result<SaveOutcome, SaveError> {
     }
     let mut path = review.plan.anchor.clone();
     let mut expected = review.plan.identity.clone();
+    let mut kind = review.plan.anchor_kind;
     let mut held = Vec::new();
     let parent = platform::open(&path, true).map_err(|_| SaveError::Storage)?;
-    platform::account_directory(&parent).map_err(|_| SaveError::Storage)?;
+    kind.check(&parent).map_err(|_| SaveError::Storage)?;
     if platform::identity(&parent).map_err(|_| SaveError::Storage)? != expected
-        || preferences::account_directory_identity(&path).map_err(|_| SaveError::Storage)?
-            != expected
+        || kind.identity(&path).map_err(|_| SaveError::Storage)? != expected
     {
         return Err(SaveError::Conflict);
     }
     held.push(parent);
     for name in &review.plan.missing {
-        if preferences::account_directory_identity(&path).map_err(|_| SaveError::Storage)?
-            != expected
-        {
+        if kind.identity(&path).map_err(|_| SaveError::Storage)? != expected {
             return Err(SaveError::Conflict);
         }
         let child = path.join(name);
@@ -224,9 +264,7 @@ fn save_review(review: Review, bytes: &[u8]) -> Result<SaveOutcome, SaveError> {
                 SaveError::Write
             }
         })?;
-        if preferences::account_directory_identity(&path).map_err(|_| SaveError::Storage)?
-            != expected
-        {
+        if kind.identity(&path).map_err(|_| SaveError::Storage)? != expected {
             return Err(SaveError::Conflict);
         }
         expected = directory_identity(&child).map_err(|_| SaveError::Storage)?;
@@ -237,6 +275,7 @@ fn save_review(review: Review, bytes: &[u8]) -> Result<SaveOutcome, SaveError> {
         }
         held.push(file);
         path = child;
+        kind = AnchorKind::AccountData;
     }
     let preference_review = match review.existing {
         Some(value) => value,
@@ -248,14 +287,17 @@ fn save_review(review: Review, bytes: &[u8]) -> Result<SaveOutcome, SaveError> {
             value
         }
     };
-    if preferences::account_directory_identity(&path).map_err(|_| SaveError::Storage)? != expected {
+    if kind.identity(&path).map_err(|_| SaveError::Storage)? != expected {
         return Err(SaveError::Conflict);
     }
     let outcome = preferences::save_existing(preference_review, bytes)?;
     // Mutation already succeeded or became uncertain. Never reinterpret a later
     // hierarchy change/durability error as an unchanged preference or roll back.
-    if preferences::account_directory_identity(&path).ok().as_ref() != Some(&expected)
-        || preferences::account_directory_identity(&review.plan.anchor)
+    if kind.identity(&path).ok().as_ref() != Some(&expected)
+        || review
+            .plan
+            .anchor_kind
+            .identity(&review.plan.anchor)
             .ok()
             .as_ref()
             != Some(&review.plan.identity)
@@ -679,6 +721,202 @@ mod tests {
         assert_eq!(fs::read(&roots.local_data).unwrap(), b"keep this file");
         let value = render(projection(&roots));
         assert_eq!(value.exit_code, 75);
+    }
+
+    #[cfg(windows)]
+    fn administer_profile_fixture(path: &Path, foreign_write: bool) {
+        // Controlled fixture only: reproduce Profile Service's BA ownership.
+        // The literal path is environment data, never interpolated script code.
+        let script = r#"
+$ErrorActionPreference='Stop'
+$acl=Get-Acl -LiteralPath $env:SDE_PROFILE_OWNER_FIXTURE_PATH
+$admins=New-Object Security.Principal.SecurityIdentifier('S-1-5-32-544')
+$acl.SetOwner($admins)
+if($env:SDE_PROFILE_OWNER_FIXTURE_FOREIGN_WRITE -eq '1'){
+  $world=New-Object Security.Principal.SecurityIdentifier('S-1-1-0')
+  $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($world,'Write','Allow')))
+}
+Set-Acl -LiteralPath $env:SDE_PROFILE_OWNER_FIXTURE_PATH -AclObject $acl
+"#;
+        let output = std::process::Command::new(
+            r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
+        )
+        .args(["-NoProfile", "-NonInteractive", "-Command", script])
+        .env("SDE_PROFILE_OWNER_FIXTURE_PATH", path)
+        .env(
+            "SDE_PROFILE_OWNER_FIXTURE_FOREIGN_WRITE",
+            if foreign_write { "1" } else { "0" },
+        )
+        .output()
+        .unwrap();
+        assert!(
+            output.status.success(),
+            "Synthetic profile ACL setup failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        // Prove the owner really changed: the ordinary data policy must refuse.
+        assert!(preferences::account_directory_identity(path).is_err());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn administered_profile_supports_read_cancel_and_explicit_private_first_save() {
+        let f = Fixture::new();
+        let roots = fixture_roots(&f);
+        administer_profile_fixture(&roots.profile, false);
+        assert!(matches!(
+            observe_roots(&roots),
+            preferences::State::NotSaved
+        ));
+        drop(review_roots(&roots).unwrap());
+        assert!(!roots.local_data.exists());
+        let captured = review_roots(&roots).unwrap();
+        assert!(matches!(captured.plan.anchor_kind, AnchorKind::OsProfile));
+        assert!(matches!(
+            save_review(captured, &f.bytes()),
+            Ok(SaveOutcome::Committed(_))
+        ));
+        assert!(matches!(
+            observe_roots(&roots),
+            preferences::State::Saved(_)
+        ));
+        assert!(preferences::account_directory_identity(&roots.local_data).is_ok());
+        assert!(directory_identity(
+            &roots
+                .local_data
+                .join(APPLICATION_ID)
+                .join(preferences::DIRECTORY_NAME)
+        )
+        .is_ok());
+        assert!(preferences::account_directory_identity(&roots.profile).is_err());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn administered_ownership_is_not_accepted_for_local_data_or_private_store() {
+        for target in ["local", "application", "private"] {
+            let f = Fixture::new();
+            let roots = fixture_roots(&f);
+            let captured = review_roots(&roots).unwrap();
+            assert!(matches!(
+                save_review(captured, &f.bytes()),
+                Ok(SaveOutcome::Committed(_))
+            ));
+            let app = roots.local_data.join(APPLICATION_ID);
+            let location = match target {
+                "local" => roots.local_data.clone(),
+                "application" => app.clone(),
+                _ => app.join(preferences::DIRECTORY_NAME),
+            };
+            let before = fs::read(record_path(&roots)).unwrap();
+            administer_profile_fixture(&location, false);
+            assert!(matches!(
+                observe_roots(&roots),
+                preferences::State::Unavailable(_)
+            ));
+            assert!(review_roots(&roots).is_err());
+            assert_eq!(fs::read(record_path(&roots)).unwrap(), before);
+            assert!(preferences::account_directory_identity(&location).is_err());
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn administered_profile_with_foreign_write_stays_unavailable_without_provisioning() {
+        let f = Fixture::new();
+        let roots = fixture_roots(&f);
+        administer_profile_fixture(&roots.profile, true);
+        assert!(matches!(
+            observe_roots(&roots),
+            preferences::State::Unavailable(_)
+        ));
+        assert!(review_roots(&roots).is_err());
+        assert!(!roots.local_data.exists());
+        assert_eq!(fs::read_dir(&roots.profile).unwrap().count(), 0);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn replaced_administered_profile_invalidates_the_bootstrap_anchor() {
+        let f = Fixture::new();
+        let roots = fixture_roots(&f);
+        administer_profile_fixture(&roots.profile, false);
+        let captured = review_roots(&roots).unwrap();
+        let retained = roots
+            .profile
+            .with_file_name("retained-administered-profile");
+        fs::rename(&roots.profile, &retained).unwrap();
+        platform::create_private_directory(&roots.profile).unwrap();
+        assert!(matches!(
+            save_review(captured, &f.bytes()),
+            Err(SaveError::Conflict)
+        ));
+        assert!(!roots.local_data.exists());
+        assert!(retained.is_dir());
+    }
+
+    #[test]
+    fn changed_os_profile_cannot_reuse_a_review_even_with_the_same_data_root() {
+        let f = Fixture::new();
+        let roots = fixture_roots(&f);
+        let captured = review_roots(&roots).unwrap();
+        let current = Roots {
+            profile: roots.profile.join("changed-profile"),
+            local_data: roots.local_data.clone(),
+        };
+        assert!(matches!(
+            save_current(captured, &f.bytes(), &current),
+            Err(SaveError::Conflict)
+        ));
+        assert!(!current.profile.exists());
+        assert!(!roots.local_data.exists());
+    }
+
+    #[test]
+    fn native_projection_matches_shared_validator_protocol_vectors() {
+        let vectors: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/project-reference-protocol.json"
+        ))
+        .unwrap();
+        for vector in vectors.as_array().unwrap() {
+            let platform = if cfg!(windows) { "windows" } else { "linux" };
+            if vector["platform"] != platform {
+                continue;
+            }
+            let name = vector["name"].as_str().unwrap();
+            let (status, source, reason) = match name {
+                "saved" => ("saved", "savedReference", "saved"),
+                "notSaved" => ("notSaved", "defaultProposal", "notSaved"),
+                "nativeUnavailable" => ("unavailable", "unavailable", "invalidRecord"),
+                _ => continue,
+            };
+            let value: serde_json::Value =
+                serde_json::from_str(vector["text"].as_str().unwrap()).unwrap();
+            let projected = Projection {
+                schema: 1,
+                status,
+                source,
+                reason,
+                revision: value["revision"].as_u64(),
+                fingerprint: value["fingerprint"].as_str().map(String::from),
+                workspace: value["workspace"].as_str().map(String::from),
+                projects: value["projects"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|p| Binding {
+                        project_id: p["projectId"].as_str().unwrap().into(),
+                        path: p["path"].as_str().unwrap().into(),
+                    })
+                    .collect(),
+            };
+            let response = render(projected);
+            assert_eq!(response.json, vector["text"].as_str().unwrap());
+            assert_eq!(
+                i64::from(response.exit_code),
+                vector["code"].as_i64().unwrap()
+            );
+        }
     }
 
     #[test]

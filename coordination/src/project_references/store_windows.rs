@@ -77,6 +77,7 @@ fn equal(a: PSID, b: PSID) -> bool {
 #[derive(Clone, Copy)]
 enum Protection {
     Ancestor,
+    OsProfile,
     AccountDirectory,
     Private,
 }
@@ -123,6 +124,7 @@ fn security(file: &File, protection: Protection) -> Result<(), Unavailable> {
         let trusted_parent = |value| trusted(value) || equal(value, servicing);
         let owner_ok = match protection {
             Protection::Ancestor => trusted_parent(owner),
+            Protection::OsProfile => trusted(owner),
             _ => equal(owner, user_sid),
         };
         // Make a separate result so the allocated SID is freed on every refusal.
@@ -221,6 +223,16 @@ pub(super) fn private(file: &File) -> Result<(), Unavailable> {
         return Err(Unavailable::Storage);
     }
     security(file, Protection::Private)
+}
+
+// Only the current token's OS-known-folder profile anchor uses this policy.
+// Profile Service may assign SYSTEM/Administrators ownership. Apply the same
+// full mutation-ACL checks as account data; private data still requires self.
+pub(super) fn profile_directory(file: &File) -> Result<(), Unavailable> {
+    if info(file)?.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY == 0 {
+        return Err(Unavailable::Storage);
+    }
+    security(file, Protection::OsProfile)
 }
 
 pub(super) fn account_directory(file: &File) -> Result<(), Unavailable> {

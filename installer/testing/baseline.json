@@ -480,6 +480,12 @@
       "Windows Update keeps its disclosure while blockers prevent approval and Cancel stays read-only",
       "Mint and unknown platforms receive no Windows claim and the disclosure offers no setting controls",
       "the required-setting explanation cannot acknowledge unavailable preflight information"
+    ],
+    "src/projectReferenceGuidance.test.ts": [
+      "saved project location guidance keeps saved-location uncertainty out of package repair: SDE could not check your workspace folder. Check the drive and folder access. Your saved choice has not been changed.",
+      "saved project location guidance keeps saved-location uncertainty out of package repair: Your workspace choice changed during the check. Check again to get current results.",
+      "saved project location guidance keeps saved-location uncertainty out of package repair: SDE could not check the project folder for Robotics. Review its saved location and Git access. Your files have not been changed.",
+      "saved project location guidance keeps saved-location uncertainty out of package repair: SDE could not read the configured project list. Create a support report."
     ]
   },
   "browser": [
@@ -1487,6 +1493,10 @@
     "browser-tests/windows-filename-review.spec.ts": {
       "count": 28,
       "sha256": "2dce5bcd180af460569263f848ba62789e8705aad80bb8f47a67f50f7d0c6556"
+    },
+    "src/projectReferenceGuidance.test.ts": {
+      "count": 8,
+      "sha256": "7be248d509fa308ded29fd76acf155c1e6e88878fa6913a851f5b23827f25616"
     }
   },
   "updates": [
