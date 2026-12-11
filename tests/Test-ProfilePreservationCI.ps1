@@ -12,7 +12,7 @@ $user = 'SdeProfile' + [guid]::NewGuid().ToString('N').Substring(0,6)
 $created = $false
 New-Item -ItemType Directory $fixture | Out-Null
 try {
-    foreach ($name in @('Configure-SkyviewUser.ps1','EditorExtensions.ps1','EditorLocation.ps1','ProjectLocation.ps1','ProjectReferences.ps1','Coordination.ps1','Setup-SkyviewRepositories.ps1','settings.json')) {
+    foreach ($name in @('Configure-SkyviewUser.ps1','EditorExtensions.ps1','EditorLocation.ps1','ProjectLocation.ps1','ProjectReferences.ps1','ProfileProjects.ps1','Coordination.ps1','Setup-SkyviewRepositories.ps1','settings.json')) {
         Copy-Item (Join-Path $backend $name) $fixture
         if ((Get-FileHash (Join-Path $fixture $name)).Hash -cne (Get-FileHash (Join-Path $backend $name)).Hash) { throw 'Profile code copy changed.' }
     }
@@ -75,6 +75,40 @@ foreach ($check in @(@('user.name','Synthetic Student'),@('user.email','student@
 & git config --global --get pull.ff
 if ($LASTEXITCODE -ne 1) { throw 'An unset Git preference was changed.' }
 if ((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced').HideFileExt -ne 0) { throw 'Disclosed Explorer configuration not applied.' }
+# Real worker stdin after normal source/coordination admission; no kill deadline.
+function Invoke-FrozenProfile([string]$Body,[switch]$Reject) {
+    $inputFile=Join-Path $env:USERPROFILE ('frozen-'+[guid]::NewGuid().ToString('N')+'.json')
+    [IO.File]::WriteAllText($inputFile,$Body,$utf8)
+    $out=$inputFile+'.stdout';$err=$inputFile+'.stderr'
+    $worker=Join-Path $PSScriptRoot 'Configure-SkyviewUser.ps1'
+    $workerArguments='-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "'+$worker+'" -FrozenProjects'
+    $child=Start-Process 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -ArgumentList $workerArguments -PassThru -WindowStyle Hidden -RedirectStandardInput $inputFile -RedirectStandardOutput $out -RedirectStandardError $err
+    try {
+        [void]$child.Handle
+        $child.WaitForExit()
+        $text=[IO.File]::ReadAllText($out)+[IO.File]::ReadAllText($err)
+        if ($null -eq $child.ExitCode -or ($Reject -and $child.ExitCode -eq 0) -or (-not $Reject -and $child.ExitCode -ne 0)) { throw 'Frozen profile worker outcome was incorrect.' }
+        return $text
+    } finally { $child.Dispose() }
+}
+$markerId='frozen-input-'+[guid]::NewGuid().ToString('N').Substring(0,8)
+$marker=Join-Path 'C:\Development' $markerId
+New-Item -ItemType Directory $marker | Out-Null
+$markerFile=Join-Path $marker 'keep.txt';[IO.File]::WriteAllText($markerFile,'keep frozen fixture',$utf8)
+$null=Invoke-FrozenProfile '{"schema":1,"projects":[]}'
+$body='{"schema":1,"projects":[{"projectId":"'+$markerId+'","url":"https://example.invalid/must-not-clone","branch":null}]}'
+$output=Invoke-FrozenProfile $body
+if (-not $output.Contains($markerId) -or [IO.File]::ReadAllText($markerFile) -cne 'keep frozen fixture') { throw 'Frozen list was not used or existing files changed.' }
+# A malformed data payload cannot become a workspace override or even apply the
+# accepted filename change before its input was checked.
+$explorer='HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+Set-ItemProperty $explorer -Name HideFileExt -Type DWord -Value 1
+$bad=Invoke-FrozenProfile '{"schema":1,"projects":[],"root":"C:\\unreviewed"}' -Reject
+if (-not ([regex]::Replace($bad,'\s+',' ')).Contains('reviewed project list') -or (Get-ItemProperty $explorer).HideFileExt -ne 1) { throw 'Malformed frozen input changed profile settings.' }
+# Fixture restoration only; filename visibility remains a required acceptance gate.
+Set-ItemProperty $explorer -Name HideFileExt -Type DWord -Value 0
+if ((Get-FileHash $gitConfig).Hash -cne $beforeGit -or (Get-FileHash $sentinel).Hash -cne $beforeProject) { throw 'Frozen profile changed preserved data.' }
+Write-Output 'SDE_FROZEN_PROFILE_PROJECTS_WINDOWS_OK'
 . (Join-Path $PSScriptRoot 'ProjectLocation.ps1')
 $source=Join-Path $env:USERPROFILE 'worktree source'
 $linked=Join-Path $env:USERPROFILE 'linked worktree'
@@ -236,6 +270,8 @@ exit 0
         throw 'Profile preservation fixture failed.'
     }
     $process.Dispose()
+    if (-not (Select-String $stdout -Pattern '^SDE_FROZEN_PROFILE_PROJECTS_WINDOWS_OK\s*$')) { throw 'Required frozen profile proof was not emitted.' }
+    Write-Output 'SDE_FROZEN_PROFILE_PROJECTS_WINDOWS_OK'
     Write-Output 'SDE_PROFILE_PRESERVATION_WINDOWS_OK'
 } finally {
     if ($created) { Remove-LocalUser $user }

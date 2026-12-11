@@ -292,6 +292,28 @@ class Backends(unittest.TestCase):
         self.assertIn('Projects listed for setup:', summary)
         self.assertNotIn('invoke(', summary)
 
+    def test_frozen_profile_data_uses_a_pipe_and_never_bypasses_native_admission(self):
+        source = self.text('installer/src-tauri/src/main.rs')
+        run = source.split('fn run(',1)[1].split('#[tauri::command]',1)[0]
+        self.assertIn('process::stream_input(user, input, &mut emit)?', run)
+        self.assertIn('user.arg("-FrozenProjects")', run)
+        self.assertIn('user.arg("--frozen-projects")', run)
+        self.assertIn('if context_changed && collected == 0 { Ok(75) } else { Ok(collected) }', run)
+        self.assertLess(run.rindex('context.recheck()'),run.index('let collected ='))
+        shell = self.text('linux/Configure-SkyviewUser.sh')
+        self.assertLess(shell.index('"$PROFILE_PROJECTS" --frozen'),shell.index('mkdir -p "$PROJECT_ROOT"'))
+        self.assertIn('"$dest" < /dev/null', shell)
+        windows = self.text('windows/chocolatey/tools/Configure-SkyviewUser.ps1')
+        self.assertLess(windows.index('Read-SkyviewProfileInput'),windows.index('Set-ItemProperty'))
+        self.assertIn('-ReviewedProjects $reviewedProjectRows',windows)
+        io = self.text('installer/src-tauri/src/streaming.rs')
+        self.assertLess(io.index('.wait()'),io.index('match input_error'))
+        self.assertNotIn('.kill(',io)
+        process = self.text('installer/src-tauri/src/process.rs')
+        self.assertIn('on_line(redact(&line))',process)
+        self.assertIn('Scope::System',process)
+        self.assertIn('pub fn helper(',process)
+
     def test_linux_integrity_manifest_matches_shipped_sources(self):
         entries = dict(line.split(None, 1)[::-1] for line in self.text('linux/SHA256SUMS').splitlines() if line.strip())
         self.assertTrue({'./Validate-SkyviewStudentDev.sh', './lib/coordination.py', './lib/coordination.sh', './lib/node_runtime.py', './lib/node_runtime_probe.cjs', './lib/application_locations.py', './lib/pycharm_location.py', './lib/editor_location.py', './lib/editor_identity.cjs', './lib/editor_preferences.py', './lib/editor_settings_probe.cjs', './lib/jsonc-parser/parser.js', './lib/jsonc-parser/scanner.js', './lib/jsonc-parser/LICENSE.md'}.issubset(entries))

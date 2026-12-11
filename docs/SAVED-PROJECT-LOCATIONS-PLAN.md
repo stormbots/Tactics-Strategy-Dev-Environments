@@ -688,12 +688,32 @@ or project-identity evidence. No URL, credential, configuration path or new
 execution token is sent by the browser. The debug backend root uses native parent
 components rather than `..`, preserving the literal-path boundary.
 
-The legacy profile scripts still read their own configuration after the final
-handoff check. That is not atomic consumption of this snapshot. The future
-modifying consumer must execute the frozen decoded list and perform destination-
-safe creation and change checks; independent scripts must honor the same contract
-or remain unavailable for saved locations. Save remains unavailable. The new
-snapshot does not make path-based clone safe or replace normal operation authority.
+The GUI now sends its retained decoded list directly to the ordinary-user profile
+worker through standard input. The bounded schema-1 message contains only project
+IDs, URLs and branches (at most 256 projects and 256 KiB). It contains no workspace,
+path, executable, authority or new approval token. The fixed worker flag selects
+this data source; existing account, coordination and default-reference checks still
+run before parsing or writes. Both workers validate the entire message before
+making profile changes. They do not reopen repositories.csv in this mode. No
+snapshot file is written.
+
+Standalone legacy file mode still reads its mutable configuration. Its Linux
+reader now removes only a trailing carriage return, preserving literal `r` in
+names, URLs, branches and activation values. Git clone receives closed standard
+input so Git or a hook cannot consume subsequent project records. Quoted Linux
+CSV remains unsupported by the native review while that legacy reader remains.
+
+After a successful profile stage, the GUI rechecks the retained source context.
+If it changed, SDE still collects fresh validation but cannot report the operation
+as successfully validated against that newer context. Completed package/profile
+work remains recorded; it is not described as never started or rolled back.
+
+Frozen input closes the GUI configuration reread gap. It does not make path-based
+clone safe, pin destinations or authorize saved-location setup. Destination-safe
+creation and change checks remain required. Independent scripts must honor the
+same destination contract or remain unavailable for saved locations. Save remains
+unavailable. Normal operation authority, signing and acceptance gates remain
+required.
 
 ## Native boundaries and operation snapshots
 

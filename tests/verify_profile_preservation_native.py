@@ -27,7 +27,7 @@ def main(backend=None):
         fixture.chmod(0o755)
         (fixture / 'lib').mkdir()
         (fixture / 'config').mkdir()
-        for name in ('common.sh', 'coordination.sh', 'coordination.py', 'project_location.py', 'project_references.py', 'editor_location.py'):
+        for name in ('common.sh', 'coordination.sh', 'coordination.py', 'project_location.py', 'project_references.py', 'editor_location.py', 'profile_projects.py'):
             shutil.copyfile(backend / 'lib' / name, fixture / 'lib' / name)
         script = fixture / 'Configure-SkyviewUser.sh'
         shutil.copyfile(backend / script.name, script)
@@ -111,6 +111,25 @@ def main(backend=None):
         unset = subprocess.run(['/usr/bin/git', 'config', '--global', '--get', 'pull.ff'], cwd=home,
                                env=env, preexec_fn=student, capture_output=True)
         assert unset.returncode == 1 and unset.stdout == b''
+        # Actual frozen-mode worker, including the Python coordination reexec.
+        marker_id = 'frozen-input-keep-existing'
+        marker = home / 'Development' / marker_id
+        run('/usr/bin/python3', '-c', 'import pathlib,sys;p=pathlib.Path(sys.argv[1]);p.mkdir();(p/"keep.txt").write_text("keep frozen fixture")', str(marker))
+        frozen = json.dumps(dict(schema=1, projects=[dict(projectId=marker_id, url='https://example.invalid/must-not-clone', branch=None)]), separators=(',', ':'))
+        for body in ('{"schema":1,"projects":[]}', frozen):
+            result = subprocess.run(['/bin/bash', str(script), '--frozen-projects'], cwd=home, env=env,
+                                    preexec_fn=student, input=body, text=True, capture_output=True)
+            assert result.returncode == 0, result.stdout + result.stderr
+        assert marker_id in result.stdout + result.stderr, 'Frozen project list was not used'
+        assert (marker / 'keep.txt').read_text() == 'keep frozen fixture'
+        assert not settings.exists()
+        assert gitconfig.read_bytes() == before_git
+        bad = subprocess.run(['/bin/bash', str(script), '--frozen-projects'], cwd=home, env=env,
+                             preexec_fn=student, input='{"schema":1,"projects":[],"root":"/tmp/unreviewed"}', text=True, capture_output=True)
+        assert bad.returncode != 0 and 'reviewed project list' in bad.stderr
+        assert not settings.exists() and project.read_bytes() == before_project
+        assert not (ROOT / 'transaction.json').exists()
+        print('SDE_FROZEN_PROFILE_PROJECTS_LINUX_OK')
         source = home / 'worktree source'
         linked = home / 'linked worktree'
         run('/usr/bin/git', 'init', '-q', str(source))

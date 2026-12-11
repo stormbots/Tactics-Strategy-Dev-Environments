@@ -1066,3 +1066,7 @@ mod tests {
 #[cfg(test)]
 #[path = "../../installer/src-tauri/src/setup_review/slot.rs"]
 mod setup_review_slot_tests;
+
+#[cfg(test)]
+#[path = "../../installer/src-tauri/src/streaming.rs"]
+mod profile_streaming_tests;

@@ -1,0 +1,111 @@
+{
+  "valid": [
+    {
+      "name": "empty-linux",
+      "platform": "linux",
+      "csv": "name,url,branch,enabled\n",
+      "projects": [],
+      "wire": "{\"schema\":1,\"projects\":[]}"
+    },
+    {
+      "name": "empty-windows",
+      "platform": "windows",
+      "csv": "Name,Url,Folder\r\n",
+      "projects": [],
+      "wire": "{\"schema\":1,\"projects\":[]}"
+    },
+    {
+      "name": "linux-unicode-branch",
+      "platform": "linux",
+      "csv": "name,url,branch,enabled\nCourse,https://example.test/学生,student-work,true\n",
+      "projects": [
+        {
+          "projectId": "Course",
+          "url": "https://example.test/学生",
+          "branch": "student-work"
+        }
+      ],
+      "wire": "{\"schema\":1,\"projects\":[{\"projectId\":\"Course\",\"url\":\"https://example.test/学生\",\"branch\":\"student-work\"}]}"
+    },
+    {
+      "name": "windows-quoted-label",
+      "platform": "windows",
+      "csv": "Name,Url,Folder\n\"Course, first\",HTTPS://example.test/学生,Course\n",
+      "projects": [
+        {
+          "projectId": "Course",
+          "url": "HTTPS://example.test/学生",
+          "branch": null
+        }
+      ],
+      "wire": "{\"schema\":1,\"projects\":[{\"projectId\":\"Course\",\"url\":\"HTTPS://example.test/学生\",\"branch\":null}]}"
+    },
+    {
+      "name": "linux-literal-backslash",
+      "platform": "linux",
+      "csv": "name,url,branch,enabled\nCourse,https://example.test/a\\b,,1\n",
+      "projects": [
+        {
+          "projectId": "Course",
+          "url": "https://example.test/a\\b",
+          "branch": null
+        }
+      ],
+      "wire": "{\"schema\":1,\"projects\":[{\"projectId\":\"Course\",\"url\":\"https://example.test/a\\\\b\",\"branch\":null}]}"
+    }
+  ],
+  "invalid": [
+    {
+      "name": "bool-schema",
+      "wire": "{\"schema\":true,\"projects\":[]}"
+    },
+    {
+      "name": "wrong-schema",
+      "wire": "{\"schema\":2,\"projects\":[]}"
+    },
+    {
+      "name": "duplicate-schema",
+      "wire": "{\"schema\":1,\"schema\":1,\"projects\":[]}"
+    },
+    {
+      "name": "extra-root",
+      "wire": "{\"schema\":1,\"projects\":[],\"root\":\"/tmp/unreviewed\"}"
+    },
+    {
+      "name": "not-array",
+      "wire": "{\"schema\":1,\"projects\":{}}"
+    },
+    {
+      "name": "extra-row-path",
+      "wire": "{\"schema\":1,\"projects\":[{\"projectId\":\"Course\",\"url\":\"https://example.test\",\"branch\":null,\"path\":\"/tmp/unreviewed\"}]}"
+    },
+    {
+      "name": "invalid-id",
+      "wire": "{\"schema\":1,\"projects\":[{\"projectId\":\"../outside\",\"url\":\"https://example.test\",\"branch\":null}]}"
+    },
+    {
+      "name": "invalid-url",
+      "wire": "{\"schema\":1,\"projects\":[{\"projectId\":\"Course\",\"url\":\"file:///tmp/unreviewed\",\"branch\":null}]}"
+    },
+    {
+      "name": "control",
+      "wire": "{\"schema\":1,\"projects\":[{\"projectId\":\"Course\",\"url\":\"https://example.test/\\n\",\"branch\":null}]}"
+    },
+    {
+      "name": "duplicate-ids",
+      "wire": "{\"schema\":1,\"projects\":[{\"projectId\":\"Course\",\"url\":\"https://example.test\",\"branch\":null},{\"projectId\":\"Course\",\"url\":\"https://example.test\",\"branch\":null}]}"
+    },
+    {
+      "name": "duplicate-url",
+      "wire": "{\"schema\":1,\"projects\":[{\"projectId\":\"Course\",\"url\":\"https://example.test\",\"url\":\"https://example.test\",\"branch\":null}]}"
+    },
+    {
+      "name": "whitespace",
+      "wire": "{ \"schema\":1,\"projects\":[]}"
+    },
+    {
+      "name": "trailing",
+      "wire": "{\"schema\":1,\"projects\":[]}garbage"
+    }
+  ]
+}
