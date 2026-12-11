@@ -750,6 +750,46 @@ execution-time race handling and all saved-location modifying consumers remain
 required. Save stays unavailable; a successful review is not user approval or
 an execution permit.
 
+## Native private project staging
+
+The separate native [staging module](../coordination/src/project_references/store/native/setup/staging.rs)
+prepares temporary files without creating or replacing the final project folder.
+Its public factory consumes a native setup review and an exact configured project
+ID. It accepts no caller path, account root, URL, command or serialized permission.
+It requires an ordinary account and freshly checks the current reference and
+whole reviewed layout. An unknown ID, existing destination, changed choice or
+unavailable parent refuses preparation.
+
+Preparation creates only a random `.sde-project-stage-<UUID>` sibling container
+and an empty `payload` directory inside it. Both use private account permissions:
+mode 0700 on Linux, the existing protected current-account ACL on Windows. Creation
+is exclusive; an existing file, directory or link is never reused or repaired.
+Linux uses mkdirat/openat against retained directory handles, with no-follow
+opening, so a changed parent pathname cannot redirect creation. Windows retains
+the reviewed ancestor chain without delete sharing and uses exclusive directory
+creation with the private ACL. Folder identities and private permissions are
+checked after creation and on every recheck, together with the unchanged source
+and still-absent final destination.
+
+The retained object is native-only, non-cloneable and non-serializable. Dropping it
+closes handles but keeps temporary data. Failures neither delete partial files
+nor restore an old preference record; an error after creation carries the intended
+staging path for diagnosis. Namespace changes can make that path unavailable, so
+it is never a cleanup or recreate instruction. A future caller must preserve
+these diagnostics in its operation/report flow. No recursive cleanup, retry,
+permission repair, Git execution, final publication or automatic rollback exists
+in this interface.
+
+This is a filesystem preparation prerequisite, not an operation or clone permit.
+It is not called by the GUI or legacy scripts. The future modifying consumer must
+bind its frozen configuration and explicit full-scope approval, hold normal
+coordination/safety/journal guards, and use a native handle-bound Git working
+directory and no-overwrite publication boundary. A diagnostic payload path cannot
+be passed to a plain path-based clone and treated as safe. Unix handles still do
+not lock the namespace against later rename; this does not promise an atomic
+snapshot. Missing workspace/parent creation, publication and all saved-location
+modifying consumers remain unfinished. Save stays unavailable.
+
 ## Native boundaries and operation snapshots
 
 Add only narrow, main-window commands for inspection and explicit user-reference
