@@ -289,6 +289,43 @@ mod tests {
         }
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn private_staging_windows_handles_block_rename_until_they_are_closed() {
+        let f = tempfile::tempdir().unwrap();
+        let parent_path = f.path().join("Parent");
+        fs::create_dir(&parent_path).unwrap();
+        let parent = Folder::inspect(&parent_path).unwrap();
+        let owned = Owned::create(&parent).unwrap();
+        fs::write(owned.payload.path.join("keep.txt"), b"keep partial work").unwrap();
+        let renamed_stage = parent_path.join("Renamed stage");
+        let renamed_parent = f.path().join("Renamed parent");
+        for (source, destination) in [
+            (&owned.container.path, &renamed_stage),
+            (&parent_path, &renamed_parent),
+        ] {
+            let error = fs::rename(source, destination).unwrap_err();
+            assert!(matches!(error.raw_os_error(), Some(5 | 32)), "{error}");
+            assert!(!destination.exists());
+            owned.recheck().unwrap();
+            assert_eq!(
+                fs::read(owned.payload.path.join("keep.txt")).unwrap(),
+                b"keep partial work"
+            );
+        }
+        let container_path = owned.container.path.clone();
+        drop(owned);
+        drop(parent);
+        // The same renames succeed after the pinned handles close. This rules
+        // out a permissions failure or invalid path masquerading as protection.
+        fs::rename(container_path, &renamed_stage).unwrap();
+        fs::rename(&parent_path, &renamed_parent).unwrap();
+        assert_eq!(
+            fs::read(renamed_parent.join("Renamed stage/payload/keep.txt")).unwrap(),
+            b"keep partial work"
+        );
+    }
+
     #[cfg(target_os = "linux")]
     #[test]
     fn private_staging_refuses_known_parent_replacement_before_creation() {
