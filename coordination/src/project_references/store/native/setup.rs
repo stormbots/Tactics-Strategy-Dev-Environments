@@ -347,7 +347,7 @@ impl Review {
 
 fn review_at(roots: &Roots, ids: &[&str]) -> Result<Review, ReviewError> {
     let mut unique = std::collections::HashSet::new();
-    if ids.len() > crate::project_references::MAX_PROJECTS
+    if ids.len() > crate::project_references::configuration::MAX_ROWS
         || ids
             .iter()
             .any(|id| !crate::project_references::project_id(id) || !unique.insert(*id))
@@ -805,6 +805,31 @@ mod tests {
                 Err(ReviewError::InvalidProjects)
             ));
         }
+    }
+
+    #[test]
+    fn configuration_scope_rejects_257_distinct_ids_before_native_source_lookup() {
+        let ids: Vec<String> = (0..257).map(|i| format!("project-{i}")).collect();
+        let borrowed: Vec<&str> = ids.iter().map(String::as_str).collect();
+        let roots = Roots {
+            profile: PathBuf::new(),
+            local_data: PathBuf::new(),
+        };
+        assert!(matches!(
+            review_at(&roots, &borrowed),
+            Err(ReviewError::InvalidProjects)
+        ));
+    }
+    #[test]
+    fn configured_256_project_scope_does_not_reduce_saved_binding_format_bound() {
+        let (_f, roots, workspace, _) = fixture();
+        let ids: Vec<String> = (0..256).map(|i| format!("project-{i}")).collect();
+        let borrowed: Vec<&str> = ids.iter().map(String::as_str).collect();
+        let reviewed = review_at(&roots, &borrowed).unwrap();
+        assert_eq!(reviewed.projects().len(), 256);
+        reviewed.recheck_at(&roots).unwrap();
+        assert_eq!(crate::project_references::MAX_PROJECTS, 64);
+        assert_eq!(fs::read_dir(workspace).unwrap().count(), 0);
     }
 
     #[test]

@@ -3,7 +3,7 @@
 use super::{project_id, Platform};
 use std::collections::HashSet;
 pub const MAX_BYTES: usize = 65_536;
-const MAX_ROWS: usize = 256;
+pub const MAX_ROWS: usize = 256;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Error {
