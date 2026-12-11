@@ -819,9 +819,13 @@ remain uncertain in the caller's journal; it is never global not-started evidenc
 Publication never replaces an existing file, folder or link. Linux uses
 renameat2/RENAME_NOREPLACE between retained source-container and destination-parent
 handles, without a path-based fallback. Windows uses
-[FILE_RENAME_INFO](https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-file_rename_info)
-with ReplaceIfExists false and a retained parent directory handle through
-[SetFileInformationByHandle](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-setfileinformationbyhandle).
+[FILE_RENAME_INFORMATION](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ntifs/ns-ntifs-_file_rename_information)
+with ReplaceIfExists false and a retained parent directory handle through the
+user-mode [NtSetInformationFile](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ntifs/nf-ntifs-ntsetinformationfile)
+entry point on a synchronous handle. Its buffer includes the full native structure
+plus UTF-16 name storage, including for a one-character destination. The earlier
+Win32 relative-rename call was rejected with error 87 in native CI; there is no
+pathname-based fallback, replacement permission or relaxed identity check.
 The Windows access transition retains an independent handle to the original
 payload, verifies any newly opened handle against that identity, and obtains a
 normal no-delete pin on the final object before confirming it. There are no

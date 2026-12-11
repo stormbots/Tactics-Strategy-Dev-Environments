@@ -416,7 +416,14 @@ fn publish(owned: &mut Owned, destination: &Path) -> std::io::Result<File> {
 #[cfg(windows)]
 fn publish(owned: &mut Owned, destination: &Path) -> std::io::Result<File> {
     use std::os::windows::{ffi::OsStrExt, fs::OpenOptionsExt, io::AsRawHandle};
-    use windows_sys::Win32::Storage::FileSystem::*;
+    use windows_sys::{
+        Wdk::Storage::FileSystem::{
+            FileRenameInformation, NtSetInformationFile, FILE_RENAME_INFORMATION,
+        },
+        Win32::{
+            Foundation::RtlNtStatusToDosError, Storage::FileSystem::*, System::IO::IO_STATUS_BLOCK,
+        },
+    };
     // Keep a distinct read handle to the original object while changing access.
     // Any substituted path must still match this held identity before rename.
     let guard = open_payload(&owned.payload.path, false)?;
@@ -444,22 +451,33 @@ fn publish(owned: &mut Owned, destination: &Path) -> std::io::Result<File> {
         .encode_wide()
         .chain(Some(0))
         .collect();
-    let size = std::mem::offset_of!(FILE_RENAME_INFO, FileName) + name.len() * 2;
+    // Native rename requires at least the full structure plus name storage,
+    // including short names where offset + bytes is less than sizeof(struct).
+    let size = std::mem::size_of::<FILE_RENAME_INFORMATION>() + name.len() * 2;
     let mut buffer = vec![0usize; size.div_ceil(std::mem::size_of::<usize>())];
-    let info = buffer.as_mut_ptr().cast::<FILE_RENAME_INFO>();
+    let info = buffer.as_mut_ptr().cast::<FILE_RENAME_INFORMATION>();
     unsafe {
         (*info).Anonymous.ReplaceIfExists = false;
         (*info).RootDirectory = parent.as_raw_handle();
         (*info).FileNameLength = ((name.len() - 1) * 2) as u32;
         std::ptr::copy_nonoverlapping(name.as_ptr(), (*info).FileName.as_mut_ptr(), name.len());
-        if SetFileInformationByHandle(
+        // Use the native API's explicit target-directory-handle contract.
+        // SetFileInformationByHandle rejected this relative move with error 87
+        // on supported Windows CI. Do not fall back to a pathname rename.
+        // open_payload uses a synchronous handle (no FILE_FLAG_OVERLAPPED), so
+        // this call completes before its owned buffer/status storage is dropped.
+        let mut io = IO_STATUS_BLOCK::default();
+        let status = NtSetInformationFile(
             owned.payload.file.as_raw_handle(),
-            FileRenameInfo,
+            &mut io,
             info.cast(),
             size as u32,
-        ) == 0
-        {
-            return Err(std::io::Error::last_os_error());
+            FileRenameInformation,
+        );
+        if status != 0 {
+            return Err(std::io::Error::from_raw_os_error(
+                RtlNtStatusToDosError(status) as i32,
+            ));
         }
     }
     // Reacquire a normal no-delete pin for subsequent Git/validation use. Never
@@ -678,6 +696,31 @@ mod tests {
             fs::read(destination.join("keep.txt")).unwrap(),
             b"published bytes"
         );
+    }
+    #[cfg(windows)]
+    #[test]
+    fn execution_windows_relative_publication_keeps_short_and_unicode_leaf_names() {
+        let f = tempfile::tempdir().unwrap();
+        let parent = Folder::inspect(f.path()).unwrap();
+        for leaf in ["x", "学生 project"] {
+            let mut owned = Owned::create(&parent).unwrap();
+            let original = owned.payload.identity.clone();
+            fs::write(
+                owned.payload.path.join("keep.txt"),
+                b"original staged bytes",
+            )
+            .unwrap();
+            let destination = parent.path.join(leaf);
+            let pin = publish(&mut owned, &destination).unwrap();
+            assert_eq!(platform::identity(&pin).unwrap(), original);
+            check_payload(&owned.payload, &destination).unwrap();
+            assert_eq!(
+                fs::read(destination.join("keep.txt")).unwrap(),
+                b"original staged bytes"
+            );
+            assert!(!owned.payload.path.exists());
+            assert!(owned.container.path.exists());
+        }
     }
     #[cfg(target_os = "linux")]
     #[test]
