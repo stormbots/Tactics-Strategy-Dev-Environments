@@ -1,7 +1,10 @@
-//! Read-only setup planning context. This is not user approval, a Save ticket,
+//! Read-only setup planning context; private staging is isolated in `staging`.
+//! Neither interface is user approval, a Save ticket,
 //! an execution permit, a Git check, or an atomic clone/create interface.
 //! No caller paths or account roots are accepted by the public constructor.
 use super::*;
+
+pub mod staging;
 
 #[derive(Debug)]
 pub enum ReviewError {
@@ -539,7 +542,7 @@ mod tests {
         assert_eq!(fs::read(leaf.join("work.txt")).unwrap(), b"keep work");
     }
 
-    fn fixture() -> (Fixture, Roots, PathBuf, PathBuf) {
+    pub(super) fn fixture() -> (Fixture, Roots, PathBuf, PathBuf) {
         let f = Fixture::new();
         let roots = fixture_roots(&f);
         let workspace = roots.profile.join("Workspace 学生");
