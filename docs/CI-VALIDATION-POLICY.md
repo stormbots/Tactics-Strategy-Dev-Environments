@@ -17,6 +17,42 @@ The owner approved three categories: full application validation, lightweight/ta
 
 Ordinary local edits, commits and branches start no GitHub jobs by themselves. Opening or synchronizing a PR does. Draft PRs also trigger the configured checks. Trigger rules are unchanged; approving a protected job can resume existing work and is a separate authorization.
 
+## Batch related work before full CI
+
+Treat one accepted behavior as one reviewable batch. Group its implementation,
+regression tests and required documentation; leave unrelated cleanup and new scope
+for another batch. Do not split tightly related work into a sequence of tiny full
+native runs when it can be verified locally and reviewed together.
+
+Run applicable local checks as changes are made. Any check or approval that the
+existing policy requires earlier still happens at that earlier boundary. Once the
+batch is ready, freeze its exact commit and run every PR check required by its
+scope. A previous commit's passing checks do not certify a changed head.
+
+Use normal protected merge at the tested head, followed by the applicable exact-
+main verification. Keep signing approval, owner UAT of the exact authenticated
+candidate and separate release-promotion authorization as distinct gates. Batching
+changes neither those gates nor the validation classifier.
+
+## Make progress while CI runs
+
+Keep the tested PR head stable. Use a separate worktree for tests or investigation
+within the accepted scope, draft the owner UAT checklist, or prepare the next
+related step. Do not push that preparation into a running PR merely to publish it.
+Keep process documentation separate from feature batches and commits under test;
+use the existing reference-only lane when the changed paths qualify.
+
+If a finding requires a fix in the current behavior, explain why it belongs in
+that batch, make the fix and run the required checks on the new exact commit.
+Retain useful existing evidence; cancel only superseded runs. Do not retry failures
+blindly or treat preparation, partial checks or an older head as current success.
+
+Continue useful independent work during a CI wait. At the next checkpoint, record
+what was batched, what was prepared separately, exact head/base and run links,
+completed and pending evidence, and the next action. Keep routine triage with the
+engineering owner. Stop only for a clear required input or an external dependency
+after useful unblocked work is exhausted, and say what is needed to resume.
+
 ## Reference-only lane
 
 Approved reference formats are root `README.md` and `.md`, `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp` and `.svg` files under `docs/`. New ordinary references in these locations qualify automatically. There is no blanket exception for every file under `docs/`: scripts, HTML/JSON not already classified, runtime assets, agent instructions and unknown formats keep their stronger routing.
