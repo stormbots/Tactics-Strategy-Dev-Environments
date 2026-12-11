@@ -8,6 +8,7 @@ pub enum ReviewError {
     Preference(Unavailable),
     InvalidProjects,
     FolderUnavailable,
+    ConflictingProjects,
     Changed,
 }
 
@@ -22,6 +23,8 @@ impl std::fmt::Display for ReviewError {
                 "SDE could not read the project list for this setup. Create a support report. No project files have been changed.",
             Self::FolderUnavailable =>
                 "SDE could not check a project location. Check that the drive is connected and you can open the folder, then review setup again. No project files have been changed.",
+            Self::ConflictingProjects =>
+                "Two projects use the same folder, or one project folder is inside another. Review the project locations before setup. Your folders and saved choices have not been changed.",
             Self::Changed =>
                 "A project location changed after it was reviewed. Review the current locations before continuing setup. No new project work was started by this check.",
         })
@@ -104,6 +107,74 @@ impl Folder {
     }
 }
 
+// Retain real parent identities: lexical path prefixes cannot distinguish
+// aliases, mount points or Windows case variants. These remain observations on
+// Unix; retained handles do not prevent rename there.
+#[derive(Debug)]
+struct Ancestry(Vec<std::sync::Arc<Folder>>);
+// Bound the additional live native handles across the whole review.
+const MAX_LAYOUT_ANCESTORS: usize = 512;
+type Ancestors = std::collections::HashMap<PathBuf, std::sync::Arc<Folder>>;
+impl Ancestry {
+    fn inspect(path: &Path, cache: &mut Ancestors) -> Result<Self, ReviewError> {
+        let mut folders = Vec::new();
+        for parent in path.ancestors().skip(1) {
+            let folder = if let Some(folder) = cache.get(parent) {
+                std::sync::Arc::clone(folder)
+            } else {
+                if cache.len() >= MAX_LAYOUT_ANCESTORS {
+                    return Err(ReviewError::FolderUnavailable);
+                }
+                let folder = std::sync::Arc::new(Folder::inspect(parent)?);
+                cache.insert(parent.into(), std::sync::Arc::clone(&folder));
+                folder
+            };
+            folders.push(folder);
+        }
+        Ok(Self(folders))
+    }
+    fn recheck(&self) -> Result<(), ReviewError> {
+        for folder in &self.0 {
+            folder.recheck()?;
+        }
+        Ok(())
+    }
+    fn contains(&self, identity: &str) -> bool {
+        self.0.iter().any(|folder| folder.identity == identity)
+    }
+}
+
+// Only absent leaves need name comparison; existing leaves are compared by
+// actual native identity. Conservatively refuse Windows ordinal case aliases,
+// including on volumes that opt into case-sensitive directories. IDs themselves
+// remain exact and case-sensitive; this does not change binding selection.
+fn same_leaf(first: &OsStr, second: &OsStr) -> Result<bool, ReviewError> {
+    #[cfg(not(windows))]
+    {
+        Ok(first == second)
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::Globalization::{CompareStringOrdinal, CSTR_EQUAL};
+        let first: Vec<u16> = first.encode_wide().collect();
+        let second: Vec<u16> = second.encode_wide().collect();
+        let compared = unsafe {
+            CompareStringOrdinal(
+                first.as_ptr(),
+                first.len() as i32,
+                second.as_ptr(),
+                second.len() as i32,
+                1,
+            )
+        };
+        if compared == 0 {
+            return Err(ReviewError::FolderUnavailable);
+        }
+        Ok(compared == CSTR_EQUAL)
+    }
+}
+
 #[derive(Debug)]
 enum Destination {
     Existing(Folder),
@@ -125,6 +196,7 @@ pub struct Project {
     id: String,
     path: PathBuf,
     destination: Destination,
+    ancestry: Ancestry,
 }
 
 impl Project {
@@ -141,7 +213,7 @@ impl Project {
         }
     }
 
-    fn inspect(id: &str, path: &Path) -> Result<Self, ReviewError> {
+    fn inspect(id: &str, path: &Path, cache: &mut Ancestors) -> Result<Self, ReviewError> {
         if !safe(path) {
             return Err(ReviewError::FolderUnavailable);
         }
@@ -157,10 +229,12 @@ impl Project {
             id: id.into(),
             path: path.into(),
             destination,
+            ancestry: Ancestry::inspect(path, cache)?,
         })
     }
 
     fn recheck(&self) -> Result<(), ReviewError> {
+        self.ancestry.recheck()?;
         match &self.destination {
             Destination::Existing(folder) => folder.recheck(),
             Destination::Absent(parent) => {
@@ -173,6 +247,45 @@ impl Project {
             }
         }
     }
+}
+
+// Check the whole frozen layout. A common Git directory is deliberately not
+// inspected: related worktrees at distinct, non-nested locations stay distinct.
+fn distinct_projects(projects: &[Project]) -> Result<(), ReviewError> {
+    for (index, first) in projects.iter().enumerate() {
+        for second in &projects[index + 1..] {
+            let nested = match (&first.destination, &second.destination) {
+                (Destination::Existing(a), Destination::Existing(b)) => {
+                    a.identity == b.identity
+                        || first.ancestry.contains(&b.identity)
+                        || second.ancestry.contains(&a.identity)
+                }
+                (Destination::Existing(a), Destination::Absent(_)) => {
+                    second.ancestry.contains(&a.identity)
+                }
+                (Destination::Absent(_), Destination::Existing(b)) => {
+                    first.ancestry.contains(&b.identity)
+                }
+                (Destination::Absent(a), Destination::Absent(b)) => {
+                    a.identity == b.identity
+                        && same_leaf(
+                            first
+                                .path
+                                .file_name()
+                                .ok_or(ReviewError::FolderUnavailable)?,
+                            second
+                                .path
+                                .file_name()
+                                .ok_or(ReviewError::FolderUnavailable)?,
+                        )?
+                }
+            };
+            if nested {
+                return Err(ReviewError::ConflictingProjects);
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Native-only context: non-serializable, non-cloneable, and contains retained
@@ -220,6 +333,7 @@ impl Review {
         for project in &self.projects {
             project.recheck()?;
         }
+        distinct_projects(&self.projects)?;
         // Do not return a coherent review from independently stale observations.
         if select(roots, &ids)? != self.selection {
             return Err(ReviewError::Changed);
@@ -241,10 +355,11 @@ fn review_at(roots: &Roots, ids: &[&str]) -> Result<Review, ReviewError> {
     let profile = Folder::inspect(&roots.profile)?;
     let source_anchor = Folder::inspect(&plan(roots).map_err(ReviewError::Preference)?.anchor)?;
     let workspace = Folder::inspect(&selection.workspace)?;
+    let mut ancestors = Ancestors::new();
     let projects = selection
         .projects
         .iter()
-        .map(|(id, path)| Project::inspect(id, path))
+        .map(|(id, path)| Project::inspect(id, path, &mut ancestors))
         .collect::<Result<Vec<_>, _>>()?;
     let reviewed = Review {
         roots: roots.clone(),
@@ -276,6 +391,154 @@ mod tests {
     use super::super::tests::{fixture_roots, record_path};
     use super::*;
 
+    // These are real filesystem layout observations, not preference-source or
+    // operation-admission proofs. Existing review_at tests cover those gates.
+    fn projects(paths: &[(&str, &Path)]) -> Vec<Project> {
+        let mut cache = Ancestors::new();
+        paths
+            .iter()
+            .map(|(id, path)| Project::inspect(id, path, &mut cache).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn destination_layout_refuses_two_ids_for_one_existing_or_absent_folder() {
+        let f = tempfile::tempdir().unwrap();
+        let existing = f.path().join("Existing 学生");
+        fs::create_dir(&existing).unwrap();
+        let sentinel = existing.join("dirty work.txt");
+        fs::write(&sentinel, b"keep dirty work").unwrap();
+        let git = existing.join(".git");
+        fs::write(&git, b"gitdir: unchanged worktree metadata").unwrap();
+        for path in [&existing, &f.path().join("Not created")] {
+            assert!(matches!(
+                distinct_projects(&projects(&[("Course", path), ("Other", path)])),
+                Err(ReviewError::ConflictingProjects)
+            ));
+        }
+        assert_eq!(fs::read(sentinel).unwrap(), b"keep dirty work");
+        assert_eq!(
+            fs::read(git).unwrap(),
+            b"gitdir: unchanged worktree metadata"
+        );
+        assert!(!f.path().join("Not created").exists());
+    }
+
+    #[test]
+    fn destination_layout_refuses_nested_existing_and_missing_targets_in_either_order() {
+        let f = tempfile::tempdir().unwrap();
+        let outer = f.path().join("Outer");
+        let inner = outer.join("Inner");
+        fs::create_dir(&outer).unwrap();
+        fs::create_dir(&inner).unwrap();
+        let missing = inner.join("Missing");
+        for child in [&inner, &missing] {
+            for paths in [
+                vec![("A", outer.as_path()), ("B", child.as_path())],
+                vec![("B", child.as_path()), ("A", outer.as_path())],
+            ] {
+                assert!(matches!(
+                    distinct_projects(&projects(&paths)),
+                    Err(ReviewError::ConflictingProjects)
+                ));
+            }
+        }
+        assert!(!missing.exists());
+        assert_eq!(fs::read_dir(&inner).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn destination_layout_keeps_distinct_clones_and_related_worktrees_separate() {
+        let f = tempfile::tempdir().unwrap();
+        let first = f.path().join("Course");
+        let second = f.path().join("Course-other");
+        fs::create_dir(&first).unwrap();
+        fs::create_dir(&second).unwrap();
+        let metadata = b"gitdir: same shared metadata is not folder identity";
+        for path in [&first, &second] {
+            fs::write(path.join(".git"), metadata).unwrap();
+        }
+        let absent = f.path().join("Course-new");
+        let inspected = projects(&[("Course", &first), ("Other", &second), ("New", &absent)]);
+        distinct_projects(&inspected).unwrap();
+        for project in &inspected {
+            project.recheck().unwrap();
+        }
+        for path in [&first, &second] {
+            assert_eq!(fs::read(path.join(".git")).unwrap(), metadata);
+        }
+        assert!(!absent.exists());
+    }
+
+    #[test]
+    fn destination_layout_shares_and_bounds_retained_parent_handles() {
+        let f = tempfile::tempdir().unwrap();
+        let mut cache = Ancestors::new();
+        let first = Ancestry::inspect(&f.path().join("A"), &mut cache).unwrap();
+        let count = cache.len();
+        let second = Ancestry::inspect(&f.path().join("B"), &mut cache).unwrap();
+        assert_eq!(cache.len(), count);
+        assert!(std::sync::Arc::ptr_eq(&first.0[0], &second.0[0]));
+        // Reach the handle limit using real distinct folders, while common
+        // ancestors stay shared. No project leaf is created by inspection.
+        while cache.len() < MAX_LAYOUT_ANCESTORS {
+            let parent = f.path().join(format!("Parent-{}", cache.len()));
+            fs::create_dir(&parent).unwrap();
+            Ancestry::inspect(&parent.join("Not created"), &mut cache).unwrap();
+            assert!(!parent.join("Not created").exists());
+        }
+        let new_parent = f.path().join("New parent");
+        fs::create_dir(&new_parent).unwrap();
+        assert!(matches!(
+            Ancestry::inspect(&new_parent.join("Child"), &mut cache),
+            Err(ReviewError::FolderUnavailable)
+        ));
+        assert!(!new_parent.join("Child").exists());
+        // A full cache can still reuse existing observations without new handles.
+        Ancestry::inspect(&f.path().join("C"), &mut cache).unwrap();
+    }
+
+    #[test]
+    fn destination_layout_absent_case_policy_preserves_exact_ids() {
+        let f = tempfile::tempdir().unwrap();
+        let upper = f.path().join("École");
+        let lower = f.path().join("école");
+        let inspected = projects(&[("Course", &upper), ("course", &lower)]);
+        assert_eq!(inspected[0].id(), "Course");
+        assert_eq!(inspected[1].id(), "course");
+        #[cfg(windows)]
+        assert!(matches!(
+            distinct_projects(&inspected),
+            Err(ReviewError::ConflictingProjects)
+        ));
+        #[cfg(not(windows))]
+        distinct_projects(&inspected).unwrap();
+        assert!(!upper.exists() && !lower.exists());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn destination_layout_rejects_replaced_ancestor_even_when_leaf_identity_is_retained() {
+        let f = tempfile::tempdir().unwrap();
+        let parent = f.path().join("Parent");
+        let leaf = parent.join("Leaf");
+        fs::create_dir(&parent).unwrap();
+        fs::create_dir(&leaf).unwrap();
+        fs::write(leaf.join("work.txt"), b"keep work").unwrap();
+        let inspected = projects(&[("A", &leaf)]);
+        let old = f.path().join("Old parent");
+        fs::rename(&parent, &old).unwrap();
+        fs::create_dir(&parent).unwrap();
+        fs::rename(old.join("Leaf"), &leaf).unwrap();
+        let fresh = Folder::inspect(&leaf).unwrap();
+        match &inspected[0].destination {
+            Destination::Existing(retained) => assert_eq!(retained.identity, fresh.identity),
+            _ => panic!("Existing fixture lost its native identity"),
+        }
+        assert!(inspected[0].recheck().is_err());
+        assert_eq!(fs::read(leaf.join("work.txt")).unwrap(), b"keep work");
+    }
+
     fn fixture() -> (Fixture, Roots, PathBuf, PathBuf) {
         let f = Fixture::new();
         let roots = fixture_roots(&f);
@@ -298,6 +561,45 @@ mod tests {
             Ok(SaveOutcome::Committed(_))
         ));
         (f, roots, workspace, bound)
+    }
+
+    #[test]
+    fn saved_conflicting_bindings_are_refused_without_rewriting_choices_or_project_bytes() {
+        let (_f, roots, _workspace, bound) = fixture();
+        let mut record: serde_json::Value =
+            serde_json::from_slice(&fs::read(record_path(&roots)).unwrap()).unwrap();
+        record["revision"] = serde_json::json!(2);
+        record["projects"] = serde_json::json!([
+            {"projectId":"Course", "path":bound.to_str().unwrap()},
+            {"projectId":"Other", "path":bound.to_str().unwrap()}
+        ]);
+        assert!(matches!(
+            save_review(
+                review_roots(&roots).unwrap(),
+                &serde_json::to_vec(&record).unwrap()
+            ),
+            Ok(SaveOutcome::Committed(_))
+        ));
+        let before = fs::read(record_path(&roots)).unwrap();
+        assert!(matches!(
+            review_at(&roots, &["Course", "Other"]),
+            Err(ReviewError::ConflictingProjects)
+        ));
+        assert_eq!(fs::read(record_path(&roots)).unwrap(), before);
+        assert_eq!(
+            fs::read(bound.join("student work.txt")).unwrap(),
+            b"keep dirty work"
+        );
+        assert_eq!(
+            fs::read(bound.join(".git")).unwrap(),
+            b"gitdir: retained-worktree-metadata"
+        );
+        // A binding for another configured project is not silently merged into
+        // this one, and data-only preference storage remains unchanged.
+        review_at(&roots, &["Course"])
+            .unwrap()
+            .recheck_at(&roots)
+            .unwrap();
     }
 
     #[test]

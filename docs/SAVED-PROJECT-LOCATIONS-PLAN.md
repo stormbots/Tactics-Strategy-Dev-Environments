@@ -715,6 +715,41 @@ same destination contract or remain unavailable for saved locations. Save remain
 unavailable. Normal operation authority, signing and acceptance gates remain
 required.
 
+## Conflicting project destinations
+
+The read-only native setup review now checks all requested project destinations
+together. It refuses two IDs that resolve to the same existing native folder,
+two missing leaves with the same parent and name, or one project destination
+inside another project's existing folder. Parent folder identities, not string
+prefixes or Git metadata, establish nesting. Related worktrees and separate clones
+at distinct, non-nested locations stay distinct, even when their Git metadata
+refers to a common location. A folder named `Course-other` is not inside `Course`.
+
+Existing folders are compared by native file identity. Missing Windows names are
+compared using the operating system's ordinal case-insensitive comparison,
+including Unicode. The review conservatively refuses those name aliases even
+when a Windows directory opts into case sensitivity. Linux missing names remain
+case-sensitive. Configured IDs and saved binding lookup remain exact on both
+platforms; name comparison never changes or merges bindings.
+
+The review retains and rechecks ancestor folder handles, sharing common parent
+observations with at most 512 additional handles across the whole layout.
+Unavailable ancestors or an exceeded bound keep the review unavailable. A
+replaced intermediate ancestor invalidates the review even if a project leaf
+was moved back and still has its original native identity. Windows handles keep
+the existing no-delete sharing policy. Unix checks still cannot lock a namespace
+against a later rename. No ownership, permission, trust or Git-policy repair is
+attempted.
+
+A conflict refuses setup review without changing saved choices, folders, dirty
+work, Git metadata or remotes. This SDK check creates and clones nothing and does
+not decide course identity or project requiredness. The GUI remains on its
+confirmed-default-only path; this destination review is not connected to a
+modifying consumer. First-use workspace creation, safe staging/publication,
+execution-time race handling and all saved-location modifying consumers remain
+required. Save stays unavailable; a successful review is not user approval or
+an execution permit.
+
 ## Native boundaries and operation snapshots
 
 Add only narrow, main-window commands for inspection and explicit user-reference
