@@ -1,7 +1,10 @@
-//! Private ordinary-user staging only. No clone, publish, Save or operation
-//! authority is supplied here. A future caller must hold its approved operation,
-//! frozen configuration and normal coordination/safety guards throughout use.
+//! Private ordinary-user staging; frozen-input Git work and publication are
+//! isolated in `execution`. Neither is a Save or operation permit. Callers must
+//! retain approved scope, frozen configuration and normal coordination/safety
+//! and journal guards. There is no GUI/CLI entry point.
 use super::*;
+
+pub mod execution;
 
 #[derive(Debug)]
 pub enum Kind {
@@ -90,12 +93,10 @@ impl Owned {
 
     fn recheck(&self) -> Result<(), Kind> {
         self.parent.recheck().map_err(|_| Kind::Changed)?;
-        for folder in [&self.container, &self.payload] {
-            platform::private(&folder.file).map_err(|_| Kind::Changed)?;
-            folder.recheck().map_err(|_| Kind::Changed)?;
-            let fresh = platform::open(&folder.path, true).map_err(|_| Kind::Changed)?;
-            platform::private(&fresh).map_err(|_| Kind::Changed)?;
-        }
+        platform::private(&self.container.file).map_err(|_| Kind::Changed)?;
+        self.container.recheck().map_err(|_| Kind::Changed)?;
+        platform::private(&self.payload.file).map_err(|_| Kind::Changed)?;
+        execution::check_payload(&self.payload, &self.payload.path).map_err(|_| Kind::Changed)?;
         self.parent.recheck().map_err(|_| Kind::Changed)
     }
 }
@@ -187,8 +188,9 @@ fn prepare_at(review: Review, project_id: &str, current: &Roots) -> Result<Stage
 
 /// Non-cloneable/non-serializable, native-only retained files. Dropping a Stage
 /// closes handles and keeps its temporary data. There is deliberately no cleanup,
-/// rollback, retry, Git execution or publication API. A path getter is diagnostic
-/// data; it is not a safe Git working directory or an overwrite permit.
+/// rollback or retry. A path getter is diagnostic data, not a safe Git working
+/// directory or overwrite permit. Only the separate execution interface consumes
+/// this object with its frozen configuration for clone/publication.
 #[derive(Debug)]
 pub struct Stage {
     review: Review,
@@ -287,6 +289,43 @@ mod tests {
             assert!(create_directory(&parent, OsStr::new("existing-link")).is_err());
             assert_eq!(fs::read(directory.join("keep.txt")).unwrap(), b"keep work");
         }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn private_staging_windows_handles_block_rename_until_they_are_closed() {
+        let f = tempfile::tempdir().unwrap();
+        let parent_path = f.path().join("Parent");
+        fs::create_dir(&parent_path).unwrap();
+        let parent = Folder::inspect(&parent_path).unwrap();
+        let owned = Owned::create(&parent).unwrap();
+        fs::write(owned.payload.path.join("keep.txt"), b"keep partial work").unwrap();
+        let renamed_stage = parent_path.join("Renamed stage");
+        let renamed_parent = f.path().join("Renamed parent");
+        for (source, destination) in [
+            (&owned.container.path, &renamed_stage),
+            (&parent_path, &renamed_parent),
+        ] {
+            let error = fs::rename(source, destination).unwrap_err();
+            assert!(matches!(error.raw_os_error(), Some(5 | 32)), "{error}");
+            assert!(!destination.exists());
+            owned.recheck().unwrap();
+            assert_eq!(
+                fs::read(owned.payload.path.join("keep.txt")).unwrap(),
+                b"keep partial work"
+            );
+        }
+        let container_path = owned.container.path.clone();
+        drop(owned);
+        drop(parent);
+        // The same renames succeed after the pinned handles close. This rules
+        // out a permissions failure or invalid path masquerading as protection.
+        fs::rename(container_path, &renamed_stage).unwrap();
+        fs::rename(&parent_path, &renamed_parent).unwrap();
+        assert_eq!(
+            fs::read(renamed_parent.join("Renamed stage/payload/keep.txt")).unwrap(),
+            b"keep partial work"
+        );
     }
 
     #[cfg(target_os = "linux")]

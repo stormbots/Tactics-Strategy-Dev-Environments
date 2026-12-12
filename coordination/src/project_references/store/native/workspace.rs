@@ -47,7 +47,7 @@ fn select(roots: &Roots) -> Result<Selection, OpenError> {
     }
 }
 
-fn plain_directories(path: &Path) -> Result<(), OpenError> {
+pub(super) fn plain_directories(path: &Path) -> Result<(), OpenError> {
     if !safe(path) {
         return Err(OpenError::FolderUnavailable);
     }

@@ -87,7 +87,7 @@ fn read(path: &Path) -> Result<Option<Vec<u8>>, String> {
     Ok(Some(bytes))
 }
 
-fn capture_at(primary: &Path, bundled: &Path) -> Result<Snapshot, String> {
+pub(super) fn capture_at(primary: &Path, bundled: &Path) -> Result<Snapshot, String> {
     let bytes = match read(primary)? {
         Some(bytes) => bytes,
         None => read(bundled)?.ok_or(UNAVAILABLE)?,
@@ -117,7 +117,7 @@ impl Snapshot {
         }
         self.recheck_at()
     }
-    fn recheck_at(&self) -> Result<(), String> {
+    pub(super) fn recheck_at(&self) -> Result<(), String> {
         let current = capture_at(&self.primary, &self.bundled)?;
         if current.bytes != self.bytes {
             return Err(CHANGED.into());

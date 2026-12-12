@@ -742,13 +742,12 @@ against a later rename. No ownership, permission, trust or Git-policy repair is
 attempted.
 
 A conflict refuses setup review without changing saved choices, folders, dirty
-work, Git metadata or remotes. This SDK check creates and clones nothing and does
-not decide course identity or project requiredness. The GUI remains on its
-confirmed-default-only path; this destination review is not connected to a
-modifying consumer. First-use workspace creation, safe staging/publication,
-execution-time race handling and all saved-location modifying consumers remain
-required. Save stays unavailable; a successful review is not user approval or
-an execution permit.
+work, Git metadata or remotes. This review check creates and clones nothing and
+does not decide course identity or project requiredness. The GUI remains confirmed-default-only; application actor
+integration is unfinished. Private staging and publication are described below;
+first-use workspace creation and every modifying consumer still need their
+accepted integration. Save stays unavailable; a successful review is not user
+approval or an execution permit.
 
 ## Native private project staging
 
@@ -777,18 +776,89 @@ nor restore an old preference record; an error after creation carries the intend
 staging path for diagnosis. Namespace changes can make that path unavailable, so
 it is never a cleanup or recreate instruction. A future caller must preserve
 these diagnostics in its operation/report flow. No recursive cleanup, retry,
-permission repair, Git execution, final publication or automatic rollback exists
-in this interface.
+permission repair or automatic rollback exists in preparation; Git execution and
+publication are isolated in the separate frozen-input interface described below.
 
 This is a filesystem preparation prerequisite, not an operation or clone permit.
-It is not called by the GUI or legacy scripts. The future modifying consumer must
-bind its frozen configuration and explicit full-scope approval, hold normal
-coordination/safety/journal guards, and use a native handle-bound Git working
-directory and no-overwrite publication boundary. A diagnostic payload path cannot
-be passed to a plain path-based clone and treated as safe. Unix handles still do
-not lock the namespace against later rename; this does not promise an atomic
-snapshot. Missing workspace/parent creation, publication and all saved-location
-modifying consumers remain unfinished. Save stays unavailable.
+It is not called by the GUI or legacy scripts. The future application consumer
+must bind explicit full-scope approval and hold normal coordination/safety/journal
+guards. The separate backend below pairs frozen configuration with handle-bound
+Git work and no-overwrite publication. A diagnostic payload path cannot be passed
+to a plain path-based clone and treated as safe. Unix handles still do not lock
+the namespace against later rename; this does not promise an atomic snapshot.
+Missing workspace/parent creation and saved-location actor integration remain
+unfinished. Save stays unavailable.
+
+## Frozen-input clone and no-overwrite publication
+
+The native [execution module](../coordination/src/project_references/store/native/setup/staging/execution.rs)
+consumes private staging plus the retained configuration snapshot. It rechecks
+the complete exact ID order, source bytes, location/reference generation, private
+folders and absent final leaf before Git, after clone/root verification and before
+publication. An unknown or changed context keeps the new data unpublished. A
+nonempty payload is refused rather than reused as a retry destination.
+
+The public entry requires an ordinary account and accepts no caller URL, branch,
+executable or path. It resolves Git from absolute ordinary-user PATH entries,
+preserving nondefault installations. Fixed clone arguments use only the frozen
+URL/branch and `.`; no shell is invoked. Ambient Git repository/config-injection
+variables are removed while the existing global/system configuration choices are
+preserved. SDK code does not edit those preferences or waive safe.directory.
+User-configured Git helpers remain ordinary Git behavior, not a filesystem sandbox
+or permission for package changes.
+
+Linux binds the child working directory with fchdir on the retained payload
+handle; a replaced pathname cannot redirect the command. Windows keeps the native
+ancestor/payload pins through child launch and wait. Both output pipes are drained
+with bounded capture, stdin is closed, and the child is waited without a package
+worker timeout or kill. Raw Git output, which can contain remote credentials, is
+not emitted. A failed exit, incomplete capture or unverified fresh Git root refuses
+publication. An unconfirmed child completion has its own failure reason and must
+remain uncertain in the caller's journal; it is never global not-started evidence.
+
+Publication never replaces an existing file, folder or link. Linux uses
+renameat2/RENAME_NOREPLACE between retained source-container and destination-parent
+handles, without a path-based fallback. Windows uses
+[FILE_RENAME_INFORMATION](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ntifs/ns-ntifs-_file_rename_information)
+with ReplaceIfExists false and a retained parent directory handle through the
+user-mode [NtSetInformationFile](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ntifs/nf-ntifs-ntsetinformationfile)
+entry point on a synchronous handle. Its buffer includes the full native structure
+plus UTF-16 name storage, including for a one-character destination. The earlier
+Win32 relative-rename call was rejected with error 87 in native CI; there is no
+pathname-based fallback, replacement permission or relaxed identity check.
+The Windows access transition retains an independent handle to the original
+payload, verifies any newly opened handle against that identity, and obtains a
+normal no-delete pin on the final object before confirming it. There are no
+additional path-based writes during that transition.
+
+Once publication is attempted, any syscall or postcondition failure is unconfirmed.
+There is no retry, rollback or deletion of a competing target or newer reference.
+A success advances only the published project's expected native identity in the
+retained review. Other projects and the original configuration/reference remain
+bound, allowing the next project in the same scope to be checked without a generic
+rebind-from-path API. This is known filesystem publication, not project/course
+identity, tool readiness, durable working-tree contents after power loss, completion
+of package work or owner UAT. Normal fresh validation remains mandatory.
+
+SDE performs no recursive cleanup. Git may clean its own newly created files on
+failure; any remaining staging data is retained. Empty staging containers are also
+kept, and diagnostic paths do not authorize cleanup or reconstruction. Existing
+project data, remotes, references and personal settings are not rewritten.
+
+Configured setup scope remains at most 256 IDs, matching the existing decoder;
+the saved-reference format still allows at most 64 explicit bindings. Extra
+configured projects use the selected workspace, not truncated bindings. Ancestor
+handle limits and exact/case-sensitive ID lookup remain required.
+
+This backend capability has no GUI/CLI route and grants no operation, elevation,
+Save or maintenance authority. Its future caller must bind explicit full-scope
+approval, existing native safety/lease/journal guards and truthful outcomes around
+all work. It must not turn a publication flag into a completed operation or clear
+an incident after unknown completion. First-use workspace/parent creation and
+actor integration remain unfinished. Legacy consumers continue to honor or refuse
+saved locations under their existing gates, and Save stays unavailable until all
+modifying consumers are ready. Signing, exact-candidate owner UAT and promotion
+remain separate approvals. ISO reuse is not part of this change.
 
 ## Native boundaries and operation snapshots
 
