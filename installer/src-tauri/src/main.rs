@@ -174,7 +174,7 @@ fn run(
     run_id: String,
     check_updates: bool,
     acknowledged_uncertainty: bool,
-    setup_context: Option<setup_review::Context>,
+    mut setup_context: Option<setup_review::Context>,
 ) -> Result<Report, String> {
     if uuid::Uuid::parse_str(&run_id).is_err() {
         return Err("Invalid operation identifier.".into());
@@ -227,7 +227,7 @@ fn run(
     };
     let result = (|| -> Result<i32, String> {
         #[cfg(any(windows, target_os = "linux"))]
-        if !matches!(op, Operation::Validate) {
+        if !matches!(op, Operation::Validate) && !setup_context.as_ref().is_some_and(|context| context.uses_saved_locations()) {
             if let Err(error) = sde_coordination::project_references::store::native::legacy_setup_default() {
                 proven_not_started = true;
                 emit(format!("SKYVIEW_EVENT|error|profile|{error}"));
@@ -309,15 +309,30 @@ fn run(
             if let Some(record) = journal.as_mut() {
                 record.stage(journal::Stage::Profile)?;
             }
-            #[cfg(windows)]
-            user.arg("-FrozenProjects");
-            #[cfg(not(windows))]
-            user.arg("--frozen-projects");
+            if setup_context.as_ref().is_some_and(|context| context.uses_saved_locations()) {
+                // Profile-only writes no selected workspace/project paths. Native
+                // retained context owns all project work after this child exits.
+                #[cfg(windows)]
+                user.arg("-ProfileOnly");
+                #[cfg(not(windows))]
+                user.arg("--profile-only");
+            } else {
+                #[cfg(windows)]
+                user.arg("-FrozenProjects");
+                #[cfg(not(windows))]
+                user.arg("--frozen-projects");
+            }
             let input = setup_context.as_ref().ok_or("Setup review is unavailable.")?.profile_input();
             let code = process::stream_input(user, input, &mut emit)?;
             if code != 0 {
                 emit(format!("SKYVIEW_EVENT|error|profile|Your editor or workspace could not be configured (exit {code}). Review details and retry."));
                 return Ok(code);
+            }
+            if let Some(context) = setup_context.as_mut() {
+                if context.uses_saved_locations() {
+                    emit("SKYVIEW_EVENT|progress|94|Preparing your reviewed project folders".into());
+                }
+                context.provision_saved_projects()?;
             }
         }
         if !matches!(op, Operation::Validate) {

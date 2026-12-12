@@ -1,7 +1,10 @@
 //! A one-use main-window reference-context ticket, never an execution permit.
 //! Normal confirmation, native safety, journaling and OS authorization remain
 //! mandatory. Saved locations still cannot enter the legacy modifying path.
-use sde_coordination::project_references::store::native::{configuration, legacy};
+use sde_coordination::project_references::store::{
+    native::{self, configuration, legacy, setup},
+    preferences,
+};
 use serde::Serialize;
 use std::sync::Mutex;
 use tauri::Manager;
@@ -9,13 +12,53 @@ use tauri::Manager;
 mod slot;
 use slot::Slot;
 pub struct Context {
-    reference: legacy::Review,
+    reference: Reference,
     configuration: configuration::Snapshot,
     profile_input: Vec<u8>,
 }
+enum Reference {
+    Legacy(legacy::Review),
+    Saved(Option<setup::Review>),
+}
+impl Reference {
+    fn recheck(&self) -> Result<(), String> {
+        match self {
+            Self::Legacy(review) => review.recheck(),
+            Self::Saved(Some(review)) => review.recheck().map_err(|error| error.to_string()),
+            Self::Saved(None) => Err("Project setup stopped. Keep the current findings and save a support report before starting another change.".into()),
+        }
+    }
+    fn workspace(&self) -> Result<&std::path::Path, String> {
+        match self {
+            Self::Legacy(review) => Ok(review.workspace()),
+            Self::Saved(Some(review)) => Ok(review.workspace()),
+            Self::Saved(None) => Err("Project setup could not be confirmed.".into()),
+        }
+    }
+}
 impl Context {
     pub fn profile_input(&self) -> Vec<u8> {
-        self.profile_input.clone()
+        if self.uses_saved_locations() {
+            Vec::new()
+        } else {
+            self.profile_input.clone()
+        }
+    }
+    pub fn uses_saved_locations(&self) -> bool {
+        matches!(self.reference, Reference::Saved(_))
+    }
+    pub fn provision_saved_projects(&mut self) -> Result<(), String> {
+        self.recheck()?;
+        if let Reference::Saved(review) = &mut self.reference {
+            let current = review
+                .take()
+                .ok_or("Project setup could not be confirmed.")?;
+            let advanced =
+                setup::staging::execution::provision_projects(current, &self.configuration)
+                    .map_err(|error| error.to_string())?;
+            *review = Some(advanced);
+        }
+        self.recheck()
     }
     pub fn recheck(&self) -> Result<(), String> {
         self.reference.recheck()?;
@@ -31,6 +74,14 @@ pub struct Ticket {
     review_id: String,
     workspace: String,
     project_count: usize,
+    projects: Vec<ReviewedProject>,
+}
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ReviewedProject {
+    id: String,
+    path: std::path::PathBuf,
+    state: &'static str,
 }
 
 pub fn take(
@@ -61,8 +112,19 @@ pub async fn prepare_setup_review(
             .lock()
             .map_err(|_| "Setup review is unavailable. Close and reopen SDE.".to_string())?
             .clear();
-        let reference = legacy::review()?;
         let configuration = configuration::capture(&crate::backend(&app)?)?;
+        let reference = match native::observe() {
+            preferences::State::NotSaved => Reference::Legacy(legacy::review()?),
+            preferences::State::Saved(snapshot) => {
+                let ids: Vec<&str> = configuration.projects().iter().map(|project| project.id()).collect();
+                let reviewed = setup::review(&ids).map_err(|error| error.to_string())?;
+                if reviewed.reference_fingerprint() != Some(snapshot.fingerprint()) {
+                    return Err("Your workspace choice changed during review. Review setup again.".into());
+                }
+                Reference::Saved(Some(reviewed))
+            }
+            preferences::State::Unavailable(_) => return Err("SDE could not read your saved project locations. Save a support report before trying again.".into()),
+        };
         let profile_input = sde_coordination::project_references::configuration::profile_input(
             configuration.projects(),
         )
@@ -78,10 +140,23 @@ pub async fn prepare_setup_review(
         let project_count = context.configuration.projects().len();
         let workspace = context
             .reference
-            .workspace()
+            .workspace()?
             .to_str()
             .ok_or("SDE could not display the workspace location.")?
             .to_string();
+        let projects = match &context.reference {
+            Reference::Saved(Some(review)) => review.projects().iter().map(|project| {
+                Ok(ReviewedProject {
+                    id: project.id().into(),
+                    path: project.path().into(),
+                    state: match project.state() {
+                        setup::DestinationState::Existing => "existing",
+                        setup::DestinationState::Absent => "absent",
+                    },
+                })
+            }).collect::<Result<Vec<_>, String>>()?,
+            _ => Vec::new(),
+        };
         let review_id = state
             .lock()
             .map_err(|_| "Setup review is unavailable. Close and reopen SDE.".to_string())?
@@ -90,6 +165,7 @@ pub async fn prepare_setup_review(
             review_id,
             workspace,
             project_count,
+            projects,
         })
     })
     .await

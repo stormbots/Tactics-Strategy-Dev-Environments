@@ -313,6 +313,10 @@ impl Review {
     pub fn projects(&self) -> &[Project] {
         &self.projects
     }
+    /// Content binding only, never an execution or Save permit.
+    pub fn reference_fingerprint(&self) -> Option<&str> {
+        self.selection.fingerprint.as_deref()
+    }
 
     pub fn recheck(&self) -> Result<(), ReviewError> {
         if !platform::ordinary_user() {

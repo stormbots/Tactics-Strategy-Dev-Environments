@@ -14,9 +14,12 @@ Implementation checkpoints below distinguish completed consumers from remaining 
 source, as described in the consumer checkpoints below.
 [Profile setup](../linux/Configure-SkyviewUser.sh) and Windows
 [repository setup](../windows/chocolatey/tools/Setup-SkyviewRepositories.ps1) now
-accept only a freshly confirmed native default proposal. They refuse saved or
-unavailable references until the approved-context setup path is connected. Save
-must stay unavailable in the UI while that work remains.
+retain default-only guards on their direct legacy entry points. Those entry
+points refuse saved or unavailable references. The GUI saved-reference operation
+now connects native project work as described in
+[the operation integration checkpoint](#saved-reference-gui-operation-integration).
+Save remains unavailable until inspection, all consumer requirements and the
+explicit Save/follow-up workflow are complete.
 
 The [working-folder verification](PROJECT-LOCATIONS.md) now recognizes real Git
 repositories and linked worktrees. That establishes folder structure, not course-
@@ -850,15 +853,80 @@ the saved-reference format still allows at most 64 explicit bindings. Extra
 configured projects use the selected workspace, not truncated bindings. Ancestor
 handle limits and exact/case-sensitive ID lookup remain required.
 
-This backend capability has no GUI/CLI route and grants no operation, elevation,
-Save or maintenance authority. Its future caller must bind explicit full-scope
-approval, existing native safety/lease/journal guards and truthful outcomes around
-all work. It must not turn a publication flag into a completed operation or clear
-an incident after unknown completion. First-use workspace/parent creation and
-actor integration remain unfinished. Legacy consumers continue to honor or refuse
-saved locations under their existing gates, and Save stays unavailable until all
-modifying consumers are ready. Signing, exact-candidate owner UAT and promotion
-remain separate approvals. ISO reuse is not part of this change.
+The backend capability itself grants no operation, elevation, Save or maintenance
+authority. Its GUI saved-reference consumer is connected below, with explicit
+full-scope approval and native safety/lease/journal guards. Publication alone
+cannot complete an operation or clear an unknown incident. Native first-use
+workspace/parent creation remains unfinished; legacy first-use/default behavior
+retains its existing guards. Direct legacy consumers continue to refuse saved
+locations. Save stays unavailable until all consumer and inspection/follow-up
+requirements are complete. Signing, exact-candidate owner UAT and promotion remain
+separate approvals. ISO reuse is not part of this change.
+
+## Saved-reference GUI operation integration
+
+The existing one-use, main-window setup ticket now distinguishes a confirmed
+unsaved legacy context from an existing saved native location review. Frozen
+configuration is captured before preparation, and the saved review must match the
+observed reference fingerprint. An unavailable, changed or unreadable source
+cannot select the legacy default route. Retain the native folder/ancestor handles
+and frozen configuration through confirmation, system work, profile and projects.
+No workspace, URL, branch or executable argument is accepted from the browser.
+The ticket's project destinations and existing/missing states are display data
+for approval; they are not mutation permits or course-identity evidence.
+
+The approval summary names each saved project destination, including explicit
+bindings outside the workspace. Existing folders are kept and their readiness is
+checked afterward; only missing configured projects are eligible for the frozen
+clone/publication path. Normal full Install/Repair/Update scope, separate install
+confirmation, safety checks, Busy guard, user journal, privilege prompts and all
+prior consent boundaries remain intact. A location review does not turn this
+into a selective project/package repair.
+
+After system work, recheck the same reference/configuration. The ordinary profile
+script uses a fixed `--profile-only` / `-ProfileOnly` mode for saved locations.
+It configures required editor extensions and the existing Windows filename-
+visibility exception, while preserving personal settings. It does not inspect,
+create or clone a workspace/project, read a project list, receive selected paths
+or request elevation. Its existing operation coordination and normal-account
+guard remain mandatory. The GUI supplies empty stdin in this mode; frozen project
+input remains private to the native caller, avoiding a second project writer or
+an unread input pipe. Direct no-argument and frozen-input profile modes retain
+their existing default-only guards and behavior.
+
+The GUI then consumes its saved native review in the ordinary project phase.
+Acquire the existing operation lease, refuse a retained machine interruption,
+and apply fresh native activity/package-health policy before each project and
+at final verification. Unknown or active activity and incomplete package health
+block; unknown health alone follows the existing warning/allow policy. Recheck
+reference/configuration and the whole layout at each boundary. Skip existing
+folders without modifying or certifying them; prepare/clone/publish missing
+projects in frozen order and carry forward only each actual published object.
+Never fall back to path-based script clone after a native error.
+
+The caller retains its user operation journal. Failure after system/profile work
+cannot become whole-operation not-started. An unconfirmed Git wait retains its
+operation lease until process exit, with no UI unlock or automatic retry; the
+user journal remains interrupted. Known child exit or publication is still not
+whole-operation completion. Run normal fresh validation afterward, and never
+certify an old operation against changed scope. Retain failures, temporary data,
+newer references and useful logs; no rollback, cleanup or repair inference.
+
+Regression coverage pairs real native private-source/multiple-project clone
+fixtures with actual Windows and host/Mint ordinary-user settings-only workers.
+Existing dirty data, explicit bindings, no default clone, source change and safety
+refusal remain required. New frontend cases verify the approval destinations and
+preserved-folder uncertainty; all original assertion fingerprints and registered
+cases remain intact. Local account-bound fixtures remain refused by this managed
+workspace's foreign-owned ancestors; authoritative native CI is required.
+
+This does not enable Save, add a standalone CLI path, complete missing-parent
+creation or establish project/course identity. The next owner-facing milestone
+remains existing folders -> review -> explicit Save -> automatic checks in place
+-> Open -> retained choice after restart. Inspection/Save UI, remaining accepted
+consumer/first-use/identity acceptance, exact-head/main validation, human signing
+and an authenticated candidate still block owner UAT. Promotion requires separate
+authorization. No version or ISO reuse change is included.
 
 ## Native boundaries and operation snapshots
 

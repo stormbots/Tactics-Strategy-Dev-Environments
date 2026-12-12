@@ -4,7 +4,8 @@ import type { OperationKind } from "./safeOperations";
 
 // This opaque ID resolves only a retained source context in the main window.
 // It cannot authorize an operation or supply a workspace path to execution.
-export type SetupReview = { reviewId: string; workspace: string; projectCount?: number };
+export type SetupProject = { id: string; path: string; state: "existing" | "absent" };
+export type SetupReview = { reviewId: string; workspace: string; projectCount?: number; projects?: SetupProject[] };
 export async function prepareSetupReview(operation: OperationKind, lease?: ReadSequence): Promise<SetupReview> {
   return nativeRead(() => invoke<SetupReview>("prepare_setup_review", { operation }), lease);
 }
