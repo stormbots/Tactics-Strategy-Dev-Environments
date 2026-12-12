@@ -4,6 +4,7 @@
 //! No caller paths or account roots are accepted by the public constructor.
 use super::*;
 
+pub mod selection;
 pub mod staging;
 
 #[derive(Debug)]
@@ -213,6 +214,17 @@ impl Project {
         match self.destination {
             Destination::Existing(_) => DestinationState::Existing,
             Destination::Absent(_) => DestinationState::Absent,
+        }
+    }
+
+    /// Read-only identity comparison for fixed working-root verifier output.
+    pub fn matches_working_root(&self, reported: &Path) -> bool {
+        match &self.destination {
+            Destination::Existing(selected) => Folder::inspect(reported).is_ok_and(|fresh| {
+                fresh.identity == selected.identity
+                    && platform::identity(&selected.file).ok().as_ref() == Some(&selected.identity)
+            }),
+            _ => false,
         }
     }
 

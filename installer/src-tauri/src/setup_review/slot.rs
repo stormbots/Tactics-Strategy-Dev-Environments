@@ -13,10 +13,10 @@ impl<T> Default for Slot<T> {
     }
 }
 impl<T> Slot<T> {
-    pub(super) fn clear(&mut self) {
+    pub(crate) fn clear(&mut self) {
         self.pending = None;
     }
-    pub(super) fn put(&mut self, operation: &str, context: T) -> String {
+    pub(crate) fn put(&mut self, operation: &str, context: T) -> String {
         let id = uuid::Uuid::new_v4().to_string();
         self.pending = Some(Pending {
             id: id.clone(),
@@ -26,7 +26,7 @@ impl<T> Slot<T> {
         id
     }
 
-    pub(super) fn discard(&mut self, id: &str) {
+    pub(crate) fn discard(&mut self, id: &str) {
         if self
             .pending
             .as_ref()
@@ -36,7 +36,25 @@ impl<T> Slot<T> {
         }
     }
 
-    pub(super) fn take(&mut self, operation: &str, id: Option<&str>) -> Result<T, String> {
+    pub(crate) fn take_matching(&mut self, operation: &str, id: &str) -> Result<T, String> {
+        if !self
+            .pending
+            .as_ref()
+            .is_some_and(|pending| pending.id == id && pending.operation == operation)
+        {
+            return Err(
+                "This location review is no longer current. Review the current locations again."
+                    .into(),
+            );
+        }
+        Ok(self
+            .pending
+            .take()
+            .expect("Matching pending context")
+            .context)
+    }
+
+    pub(crate) fn take(&mut self, operation: &str, id: Option<&str>) -> Result<T, String> {
         let pending = self
             .pending
             .take()
@@ -96,5 +114,14 @@ mod tests {
         assert!(state
             .take("repair", Some("caller supplied location"))
             .is_err());
+    }
+    #[test]
+    fn stale_location_save_cannot_consume_a_newer_pending_review() {
+        let mut state = Slot::<u8>::default();
+        let old = state.put("locations", 1);
+        let new = state.put("locations", 2);
+        assert!(state.take_matching("locations", &old).is_err());
+        assert_eq!(state.take_matching("locations", &new).unwrap(), 2);
+        assert!(state.take_matching("locations", &new).is_err());
     }
 }

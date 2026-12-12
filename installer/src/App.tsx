@@ -1,3 +1,4 @@
+import { ProjectLocationsCard } from "./ProjectLocationsCard";
 import { withNativeReadSequence, type ReadSequence } from "./nativeReadQueue";
 import { prepareSetupReview, discardSetupReview, type SetupProject } from "./setupReview";
 import { SetupScopeSummary } from "./SetupScopeSummary";
@@ -255,6 +256,7 @@ export default function App() {
   const [recovery, setRecovery] = useState<RecoveryState | null>(null);
   const [recoveryLoading, setRecoveryLoading] = useState(false);
   const [readSequencePending, setReadSequencePending] = useState(false);
+  const [locationBusy, setLocationBusy] = useState(false);
   const [recoveryError, setRecoveryError] = useState("");
   const [pendingOperation, setPendingOperation] = useState<Mode | null>(null);
   const [acknowledgmentOutcomes, setAcknowledgmentOutcomes] = useState<
@@ -281,7 +283,7 @@ export default function App() {
     s.stage === "running" ||
     s.stage === "checking" ||
     recoveryLoading ||
-    readSequencePending;
+    readSequencePending || locationBusy;
   const passes = s.checks.filter((c) => c.status === "PASS").length;
   const fails = s.checks.filter((c) => c.status === "FAIL").length;
   const accessDisplayReport = accessReviewSnapshot ?? observedReport;
@@ -411,6 +413,31 @@ export default function App() {
             )
           ? "neutral"
           : "yellow";
+  function beginLocationSave() {
+    forgetSetupReview();
+    setReviewRepair(false); setPreviewOpen(false); setInstallPreflightOpen(false);
+    setReviewWorkspace(null); setReviewProjectCount(null); setReviewProjects([]);
+    setPendingOperation(null); setOutcome(null);
+    contextEpoch.current++;
+    validationRequest.current++;
+    setObservedReport(null);
+  }
+  async function refreshLocationValidation() {
+    const id = ++validationRequest.current;
+    const epoch = contextEpoch.current;
+    try {
+      await withNativeReadSequence(async (lease) => {
+        const report = await inspect(lease);
+        if (!mounted.current || id !== validationRequest.current || epoch !== contextEpoch.current) return;
+        setObservedReport(report);
+        dispatch({ type: "initial", report });
+      });
+    } catch (error) {
+      if (mounted.current && id === validationRequest.current && epoch === contextEpoch.current) {
+        setObservedReport(null); dispatch({ type: "error", message: String(error) });
+      }
+    }
+  }
   async function refreshMaintenance() {
     const id = ++maintenanceRequest.current;
     setMaintenanceLoading(true);
@@ -1360,6 +1387,8 @@ export default function App() {
               onSupport={() => setReportOpen(true)} />
             <MaintenanceOverviewCard data={maintenance} pending={maintenanceLoading} busy={busy}
               onReview={() => navigate("schedule")} onSupport={() => setReportOpen(true)} />
+            <ProjectLocationsCard native={native} busy={busy} onWorking={setLocationBusy}
+              onSaveStart={beginLocationSave} onSaved={refreshLocationValidation} onSupport={() => setReportOpen(true)} />
             <details className="tools-preview">
               <summary>Development tools</summary>
               <div className="tool-grid">

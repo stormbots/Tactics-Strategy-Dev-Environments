@@ -1505,3 +1505,30 @@ details.tools-preview > summary {
   overflow-wrap: anywhere;
   max-width: 100%;
 }
+
+.project-locations fieldset {
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.project-locations input,
+.project-locations select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 42px;
+  padding: 8px;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--control-line);
+  border-radius: 4px;
+}
+.project-locations code {
+  overflow-wrap: anywhere;
+}
+
+.project-locations { overflow-wrap: anywhere; }
+.project-locations button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }

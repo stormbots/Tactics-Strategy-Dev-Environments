@@ -35,6 +35,10 @@
     "allow-check-application",
     "allow-check-tools",
     "allow-open-release",
-    "allow-check-operation-preflight"
+    "allow-check-operation-preflight",
+    "allow-inspect-project-locations",
+    "allow-review-project-locations",
+    "allow-discard-project-locations",
+    "allow-save-project-locations"
   ]
 }

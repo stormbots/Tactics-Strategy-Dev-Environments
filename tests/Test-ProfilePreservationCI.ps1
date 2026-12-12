@@ -12,7 +12,7 @@ $user = 'SdeProfile' + [guid]::NewGuid().ToString('N').Substring(0,6)
 $created = $false
 New-Item -ItemType Directory $fixture | Out-Null
 try {
-    foreach ($name in @('Configure-SkyviewUser.ps1','EditorExtensions.ps1','EditorLocation.ps1','ProjectLocation.ps1','ProjectReferences.ps1','ProfileProjects.ps1','Coordination.ps1','Setup-SkyviewRepositories.ps1','settings.json')) {
+    foreach ($name in @('Configure-SkyviewUser.ps1','EditorExtensions.ps1','EditorLocation.ps1','ProjectLocation.ps1','Inspect-SkyviewProjectLocation.ps1','ProjectReferences.ps1','ProfileProjects.ps1','Coordination.ps1','Setup-SkyviewRepositories.ps1','settings.json')) {
         Copy-Item (Join-Path $backend $name) $fixture
         if ((Get-FileHash (Join-Path $fixture $name)).Hash -cne (Get-FileHash (Join-Path $backend $name)).Hash) { throw 'Profile code copy changed.' }
     }
@@ -210,6 +210,13 @@ $acl=New-Object Security.AccessControl.FileSecurity
 $acl.SetSecurityDescriptorSddlForm($sddl)
 Set-Acl -LiteralPath $record -AclObject $acl
 if ((Get-SkyviewProjectReferences).status -cne 'saved') { throw 'Real native saved reference was unavailable.' }
+$unicodeProbe=Join-Path $env:USERPROFILE ('inspection '+[char]0x5b66+[char]0x751f)
+& git.exe -C $source worktree add -qb inspector-unicode $unicodeProbe
+if ($LASTEXITCODE -ne 0) { throw 'Could not prepare the owned Unicode inspector worktree.' }
+$probe=& 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Inspect-SkyviewProjectLocation.ps1') -Path $unicodeProbe
+if ($LASTEXITCODE -ne 0) { throw 'Fixed normal-user project inspector failed.' }
+$working=$probe | ConvertFrom-Json
+if ($working.schema -ne 1 -or $working.status -cne 'verified' -or -not [string]::Equals($working.root,$unicodeProbe,[StringComparison]::OrdinalIgnoreCase)) { throw 'Project inspector lost the selected working-folder identity or Unicode path.' }
 $checks=@(Get-SkyviewProjectReferenceChecks $list)
 if ($checks.Count -ne 2 -or @($checks | Where-Object Status -cne 'PASS').Count) { throw 'Saved standard-user worktree did not validate.' }
 function Invoke-RejectedWorkspaceStep([string]$Script,[string[]]$Options=@(),[string]$Message) {

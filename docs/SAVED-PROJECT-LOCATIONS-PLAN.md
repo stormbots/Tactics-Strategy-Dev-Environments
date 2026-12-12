@@ -18,8 +18,9 @@ retain default-only guards on their direct legacy entry points. Those entry
 points refuse saved or unavailable references. The GUI saved-reference operation
 now connects native project work as described in
 [the operation integration checkpoint](#saved-reference-gui-operation-integration).
-Save remains unavailable until inspection, all consumer requirements and the
-explicit Save/follow-up workflow are complete.
+The existing-folder inspection, explicit Save and automatic follow-up route is
+now connected below. Native/runtime, exact-main, signing and owner UAT evidence
+remain separate; implementation alone does not satisfy them.
 
 The [working-folder verification](PROJECT-LOCATIONS.md) now recognizes real Git
 repositories and linked worktrees. That establishes folder structure, not course-
@@ -927,6 +928,83 @@ remains existing folders -> review -> explicit Save -> automatic checks in place
 consumer/first-use/identity acceptance, exact-head/main validation, human signing
 and an authenticated candidate still block owner UAT. Promotion requires separate
 authorization. No version or ISO reuse change is included.
+
+## Existing-folder inspection, explicit Save and follow-up
+
+The Project locations card now connects the accepted existing-folder flow:
+review the current native choice, edit literal folder paths, inspect the proposed
+selection, explicitly Save its native review ID, automatically recheck, Open the
+saved workspace, and reread that same source after reopening. A workspace-only
+choice is valid when no projects are configured; do not invent a required project
+or a failure to make a demonstration work. Configured project IDs come from the
+frozen native catalog. Keep inactive saved bindings as data and preserve them
+without new requiredness/access findings when unchanged. New or changed explicit
+folder choices must be inspected; a saved path is never proof of course identity.
+
+`setup::selection::Choice` binds the existing strict record format, exact next
+revision, native private-store review, frozen configuration, selected directory
+identities and their ancestor handles. Inspection and Cancel create nothing.
+Save consumes that object and writes only the reference through the existing
+private atomic CAS/Save gate, including confirmed first-use record storage.
+It does not create the selected workspace/project folders, copy a repository,
+change Git/editor settings, run course code or authorize a modifying operation.
+Missing/unreadable selected folders and changed contexts require fresh review;
+no old default, ACL repair or automatic retry is inferred.
+
+The ordinary main-window commands are `inspect_project_locations`,
+`review_project_locations`, `discard_project_locations` and
+`save_project_locations`. Candidate paths are bounded data for inspection only;
+Save accepts just a retained opaque review ID. Real generated Tauri permissions
+and strict input decoding are tested. Failed/newer inspections replace old
+reviews, Cancel discards only its matching ID, and stale Save IDs cannot consume
+a newer pending review. The shared native Busy guard prevents overlapping GUI
+operations. A same-window read queue schedules observations; writes never enter
+that queue. Saving invalidates any old setup approval without granting a new one.
+
+Working-folder checks reuse the existing fixed read-only Git verifier with normal
+global/system trust, six-second inner query and bounded output. The Windows
+[fixed wrapper](../windows/chocolatey/tools/Inspect-SkyviewProjectLocation.ps1)
+uses UTF-8 for Unicode paths; the existing Linux helper retains its JSON mode.
+Compare reported roots with held native directory identity, not string spelling
+or a common Git directory. Keep Git-root evidence distinct from course identity.
+These diagnostic bounds never apply to package/install workers.
+
+After a commit, automatically reread the native source and run the applicable
+working-folder checks even if the card closes while Save is completing. Verify
+source/configuration/folder consistency before returning complete results. A
+late source/folder/configuration change cannot become an unchanged-write error:
+retain committed/observation-unavailable/durability-uncertain distinctions and
+never roll back or repeat Save automatically. An existing folder whose Git check
+is unavailable remains unverified; do not turn that into missing software or an
+install/repair instruction. The app separately refreshes normal validation so
+its previous readiness observation cannot certify the changed context.
+
+Keep failed collection or Save in the same card with current-choice recheck,
+access review and support actions. Show earlier paths as last observed when a
+new read fails. Reject late local results after cancellation/navigation or a
+newer inspection. Duplicate Save clicks submit once. Native Open resolves and
+rechecks the current authoritative saved reference through the fixed OS handler;
+no browser-selected opener or command is accepted.
+
+Consumer gate before exposing this route: native reader/private-store CAS,
+validators and read-only Open were already connected; #211 connected saved GUI
+full-operation work and its retained native project phase, with full exact-main
+[48925183673](https://github.com/stormbots/Tactics-Strategy-Dev-Environments/actions/runs/48925183673)
+green. Unsupported direct legacy actions still refuse saved/unavailable references
+before writes, and scheduled machine work gains no user-project authority. All
+normal approval, safety, journal, privilege, preservation and required filename-
+visibility behavior remains. The existing guarded default/first-use provisioning
+path remains separate; no missing selected folder is silently created by Save.
+
+Regression evidence pairs the candidate/explicit-Save native cases, stale/native
+IPC gates, actual Windows/Mint fixed inspectors, frontend state/cancellation/
+failure cases and responsive browser accessibility. Every original assertion and
+case registration remains intact. Authoritative full native/trust/acceptance and
+exact-main checks still must pass on the final commit. The focused owner runbook
+is [PROJECT-LOCATION-SAVE-UAT.md](PROJECT-LOCATION-SAVE-UAT.md); signing and an
+exact authenticated candidate are prerequisites, owner UAT has not run, and
+release promotion remains separately authorized. Keep #161 open for its remaining
+accepted evidence; do not equate this flow to whole-release completion.
 
 ## Native boundaries and operation snapshots
 
