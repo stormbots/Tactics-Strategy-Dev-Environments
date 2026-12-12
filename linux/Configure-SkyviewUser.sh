@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 FROZEN_PROJECTS=false
+PROFILE_ONLY=false
 if [[ "$#" -eq 1 && "$1" == --frozen-projects ]]; then
   FROZEN_PROJECTS=true
+elif [[ "$#" -eq 1 && "$1" == --profile-only ]]; then
+  PROFILE_ONLY=true
 elif [[ "$#" -ne 0 ]]; then
-  printf '%s\n' 'Usage: Configure-SkyviewUser.sh [--frozen-projects]' >&2
+  printf '%s\n' 'Usage: Configure-SkyviewUser.sh [--frozen-projects | --profile-only]' >&2
   exit 64
 fi
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -23,7 +26,10 @@ TARGET_USER="$(id -un)"
 TARGET_HOME="$HOME"
 PROJECT_REFERENCES="$SCRIPT_DIR/lib/project_references.py"
 [[ -f "$PROJECT_REFERENCES" ]] || PROJECT_REFERENCES="$SKYVIEW_LIB/project_references.py"
-PROJECT_ROOT="$(/usr/bin/python3 "$PROJECT_REFERENCES" --setup-default)"
+PROJECT_ROOT=""
+if [[ "$PROFILE_ONLY" != true ]]; then
+  PROJECT_ROOT="$(/usr/bin/python3 "$PROJECT_REFERENCES" --setup-default)"
+fi
 check_default_workspace() {
   local current
   current="$(/usr/bin/python3 "$PROJECT_REFERENCES" --setup-default)" || return "$?"
@@ -38,16 +44,22 @@ if [[ "$FROZEN_PROJECTS" == true ]]; then
   [[ -f "$PROFILE_PROJECTS" ]] || PROFILE_PROJECTS="$SKYVIEW_LIB/profile_projects.py"
   PROJECT_ROWS="$(/usr/bin/python3 "$PROFILE_PROJECTS" --frozen)"
 fi
-event progress 82 "Configuring your development workspace"
-log "Creating development workspace..."
-check_default_workspace
-mkdir -p "$PROJECT_ROOT"
+if [[ "$PROFILE_ONLY" == true ]]; then
+  event progress 82 "Checking your editor setup"
+else
+  event progress 82 "Configuring your development workspace"
+fi
+if [[ "$PROFILE_ONLY" != true ]]; then
+  log "Creating development workspace..."
+  check_default_workspace
+  mkdir -p "$PROJECT_ROOT"
+fi
 
 log "Preserving your Git preferences, including choices left unset."
 
 log "Your VSCodium preferences are preserved, including an empty file or the choice to use defaults."
 
-check_default_workspace
+if [[ "$PROFILE_ONLY" != true ]]; then check_default_workspace; fi
 install_codium_extensions_for_user "$TARGET_USER" "$TARGET_HOME" "$SCRIPT_DIR/extensions.txt"
 
 provision_repository() {
@@ -68,7 +80,9 @@ provision_repository() {
     fi
   fi
 }
-if [[ "$FROZEN_PROJECTS" == true ]]; then
+if [[ "$PROFILE_ONLY" == true ]]; then
+  log "Project setup is handled separately by the reviewed native operation."
+elif [[ "$FROZEN_PROJECTS" == true ]]; then
   log "Provisioning the reviewed project list..."
   if [[ -n "$PROJECT_ROWS" ]]; then
     while IFS='|' read -r name encoded_url encoded_branch; do
@@ -92,4 +106,8 @@ else
   fi
 fi
 
-event progress 94 "User configuration complete"
+if [[ "$PROFILE_ONLY" == true ]]; then
+  event progress 94 "Editor setup finished; project checks are next"
+else
+  event progress 94 "User configuration complete"
+fi

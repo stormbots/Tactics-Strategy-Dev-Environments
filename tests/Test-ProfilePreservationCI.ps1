@@ -235,6 +235,13 @@ Set-ItemProperty $explorer -Name HideFileExt -Type DWord -Value 0
 $override=Join-Path $env:USERPROFILE 'unreviewed workspace'
 Invoke-RejectedWorkspaceStep -Script (Join-Path $PSScriptRoot 'Setup-SkyviewRepositories.ps1') -Options @('-Config',$list,'-Root',$override) -Message 'cannot use your saved workspace'
 if (Test-Path -LiteralPath $override) { throw 'Saved reference created an unreviewed root.' }
+$beforeReference=(Get-FileHash -LiteralPath $record).Hash
+& 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Configure-SkyviewUser.ps1') -ProfileOnly
+if ($LASTEXITCODE -ne 0) { throw 'Saved-location settings-only profile failed.' }
+if ((Get-FileHash -LiteralPath $record).Hash -cne $beforeReference -or (Get-FileHash -LiteralPath $sentinel).Hash -cne $beforeProject) { throw 'Settings-only profile changed saved reference or project bytes.' }
+if (Test-Path -LiteralPath (Join-Path $workspace $projectId)) { throw 'Settings-only profile cloned into the selected workspace.' }
+if ((Get-ItemProperty $explorer).HideFileExt -ne 0) { throw 'Required filename visibility was lost.' }
+Write-Host 'SDE_SAVED_LOCATION_PROFILE_ONLY_WINDOWS_OK'
 $reference.revision=2
 $reference.projects[0].path=Join-Path $env:USERPROFILE 'disconnected course'
 [IO.File]::WriteAllText($record,($reference | ConvertTo-Json -Depth 5 -Compress),$utf8)

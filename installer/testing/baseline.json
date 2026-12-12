@@ -504,6 +504,10 @@
       "captured setup scope shows the native workspace and zero configured projects without suggesting a missing requirement",
       "captured setup scope shows the frozen project count as scope information",
       "captured setup scope does not invent configuration evidence for a missing or older review response"
+    ],
+    "src/SetupSavedLocations.test.tsx": [
+      "saved locations in operation approval shows explicit project destinations outside the workspace and preserves existing-folder uncertainty",
+      "saved locations in operation approval does not show stale project paths when no reviewed workspace is present"
     ]
   },
   "browser": [

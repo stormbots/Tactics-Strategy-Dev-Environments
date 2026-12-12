@@ -41,6 +41,28 @@ class ProfileInput(unittest.TestCase):
             with self.assertRaises(frozen.InvalidProjects):
                 frozen.decode(raw)
 
+    @unittest.skipIf(os.geteuid() == 0, 'Ordinary account boundary covered separately on native runners')
+    def test_profile_only_never_reads_a_workspace_or_project_list_and_never_clones(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'lib').mkdir()
+            home = root / 'home'; home.mkdir()
+            script = root / 'Configure-SkyviewUser.sh'
+            shutil.copyfile(ROOT / 'linux/Configure-SkyviewUser.sh', script)
+            (root / 'lib/coordination.sh').write_text('skyview_coordinate() { :; }\n')
+            (root / 'lib/common.sh').write_text('die() { exit 1; }\nevent() { :; }\nlog() { :; }\ninstall_codium_extensions_for_user() { touch "$HOME/extension-step"; }\n')
+            (root / 'lib/project_references.py').write_text('raise RuntimeError("unexpected workspace lookup")\n')
+            (root / 'lib/profile_projects.py').write_text('raise RuntimeError("unexpected project input")\n')
+            (root / 'repositories.csv').write_text('must not be read')
+            environment = dict(os.environ, HOME=str(home))
+            result = subprocess.run(['/bin/bash', str(script), '--profile-only'], env=environment,
+                                    input='not a project list', text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual([p.name for p in home.iterdir()], ['extension-step'])
+            for args in (['--profile-only', '--frozen-projects'], ['--profile-only', '/tmp/other']):
+                rejected = subprocess.run(['/bin/bash', str(script), *args], env=environment, capture_output=True)
+                self.assertEqual(rejected.returncode, 64)
+
     @unittest.skipIf(os.geteuid() == 0, 'Ordinary-user profile boundary; native CI separately exercises a real student')
     def test_actual_frozen_profile_ignores_mutable_csv_and_rejects_input_before_writes(self):
         # Inert source/coordination/editor boundaries only. Actual profile bytes

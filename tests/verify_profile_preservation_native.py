@@ -180,6 +180,12 @@ blocked = subprocess.run(['/bin/bash', sys.argv[4]], capture_output=True, text=T
 assert blocked.returncode == 75 and 'cannot use your saved workspace' in blocked.stderr, (blocked.returncode, blocked.stderr)
 assert not (home / 'unexpected-sudo').exists()
 assert not (workspace / 'Course').exists()
+profile_only = subprocess.run(['/bin/bash', sys.argv[3], '--profile-only'], capture_output=True, text=True)
+assert profile_only.returncode == 0, profile_only.stdout + profile_only.stderr
+assert not (workspace / 'Course').exists()
+assert not (home / 'unexpected-sudo').exists()
+assert refs.observe()['status'] == 'saved'
+print('SDE_SAVED_LOCATION_PROFILE_ONLY_LINUX_OK')
 value['revision'] = 2
 value['projects'][0]['path'] = str(home / 'disconnected course')
 record.write_text(json.dumps(value))

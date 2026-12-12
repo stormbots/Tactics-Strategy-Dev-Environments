@@ -84,6 +84,128 @@ pub fn clone_project(
     clone_at(stage, configuration, &current, &git, &[])
 }
 
+/// Failure of the ordinary-account project phase. Never a whole-operation
+/// not-started result: the caller may already have completed package/profile work.
+#[derive(Debug)]
+pub enum PhaseError {
+    NormalUserRequired,
+    Coordination(crate::Error),
+    Safety(crate::safety::Decision),
+    Review(ReviewError),
+    Configuration,
+    Staging(Error),
+    Clone(Failure),
+}
+impl std::fmt::Display for PhaseError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NormalUserRequired => f.write_str("Open SDE without administrator privileges to set up projects."),
+            Self::Coordination(reason) => write!(f, "{reason}"),
+            Self::Safety(_) => f.write_str("SDE could not confirm that another setup is inactive and safe. Review Recovery and save a support report before trying again."),
+            Self::Review(reason) => write!(f, "{reason}"),
+            Self::Configuration => f.write_str("The project list could not be confirmed. Review setup again. Any work already completed has been kept."),
+            Self::Staging(reason) => write!(f, "{reason}"),
+            Self::Clone(reason) => write!(f, "{reason}"),
+        }
+    }
+}
+
+/// Complete only the missing projects of one retained, explicitly approved
+/// full-scope context. Existing folders are preserved, not certified as Git or
+/// course identity. Caller retains its user journal, approval and Busy guard.
+/// This acquires ordinary operation coordination and checks current native
+/// safety; it never requests elevation, retires an incident or changes policy.
+pub fn provision_projects(
+    review: Review,
+    configuration: &configuration::Snapshot,
+) -> Result<Review, PhaseError> {
+    if !platform::ordinary_user() {
+        return Err(PhaseError::NormalUserRequired);
+    }
+    let current = roots().map_err(|reason| PhaseError::Review(ReviewError::Preference(reason)))?;
+    let lease = crate::operation().map_err(PhaseError::Coordination)?;
+    let result = project_phase_at(
+        review,
+        configuration,
+        &current,
+        || {
+            let facts = crate::inspection::collect();
+            let decision = crate::safety::decide(
+                crate::safety::Trust::Trusted,
+                facts.activity,
+                facts.health,
+                false,
+                false,
+            );
+            if matches!(
+                decision,
+                crate::safety::Decision::Allow | crate::safety::Decision::AllowWithHealthWarning
+            ) {
+                Ok(())
+            } else {
+                Err(PhaseError::Safety(decision))
+            }
+        },
+        clone_project,
+    );
+    if matches!(
+        &result,
+        Err(PhaseError::Clone(Failure {
+            reason: Reason::CompletionUnconfirmed(_),
+            ..
+        }))
+    ) {
+        // Unknown wait completion cannot release coordination while Git might
+        // still be running. Retain the OS handle until this process ends, and
+        // leave the caller's interrupted user journal intact. No UI unlock.
+        std::mem::forget(lease);
+    }
+    result
+}
+
+fn phase_check(
+    review: &Review,
+    config: &configuration::Snapshot,
+    current: &Roots,
+) -> Result<(), PhaseError> {
+    review.recheck_at(current).map_err(PhaseError::Review)?;
+    config.recheck_at().map_err(|_| PhaseError::Configuration)?;
+    if !review
+        .projects
+        .iter()
+        .map(|project| project.id.as_str())
+        .eq(config.projects().iter().map(|project| project.id()))
+    {
+        return Err(PhaseError::Configuration);
+    }
+    review.recheck_at(current).map_err(PhaseError::Review)
+}
+fn project_phase_at(
+    mut review: Review,
+    config: &configuration::Snapshot,
+    current: &Roots,
+    mut safety: impl FnMut() -> Result<(), PhaseError>,
+    mut clone: impl FnMut(Stage, &configuration::Snapshot) -> Result<Published, Failure>,
+) -> Result<Review, PhaseError> {
+    phase_check(&review, config, current)?;
+    // Iterate frozen IDs, never a changed CSV or a filesystem directory scan.
+    for index in 0..config.projects().len() {
+        safety()?;
+        phase_check(&review, config, current)?;
+        if review.projects[index].state() == DestinationState::Existing {
+            continue;
+        }
+        let stage = prepare_at(review, config.projects()[index].id(), current)
+            .map_err(PhaseError::Staging)?;
+        review = clone(stage, config)
+            .map_err(PhaseError::Clone)?
+            .into_review();
+    }
+    safety()?;
+    phase_check(&review, config, current)?;
+    Ok(review)
+}
+
 fn failure(stage: &Stage, reason: Reason, attempted: bool) -> Failure {
     Failure {
         reason,
@@ -1039,6 +1161,158 @@ mod tests {
         );
     }
 
+    #[test]
+    fn execution_native_phase_preserves_existing_folder_and_publishes_only_missing_project() {
+        use super::super::super::super::tests::record_path;
+        use super::super::super::tests::fixture;
+        let (f, roots, workspace, bound) = fixture();
+        let git = git();
+        let env = isolated(&f.directory);
+        let source = source(&f.directory, &git, &env_ref(&env));
+        let global_before = local_rewrite(&env, &source, None);
+        let primary = f.directory.join("phase.csv");
+        let bytes: &[u8] = if cfg!(windows) {
+            b"Name,Url,Folder\nCourse,https://example.invalid/never-fetch,Course\nNew,https://example.invalid/frozen,New\n"
+        } else {
+            b"name,url,branch,enabled\nCourse,https://example.invalid/never-fetch,,true\nNew,https://example.invalid/frozen,,true\n"
+        };
+        fs::write(&primary, bytes).unwrap();
+        let config = configuration::capture_at(&primary, &f.directory.join("missing.csv")).unwrap();
+        let original_reference = fs::read(record_path(&roots)).unwrap();
+        let review = review_at(&roots, &["Course", "New"]).unwrap();
+        assert_eq!(review.projects()[0].path(), bound);
+        let mut calls = Vec::new();
+        let mut safety_checks = 0;
+        let result = project_phase_at(
+            review,
+            &config,
+            &roots,
+            || {
+                safety_checks += 1;
+                Ok(())
+            },
+            |stage, config| {
+                calls.push(stage.project_id().to_string());
+                clone_at(stage, config, &roots, &git, &env_ref(&env))
+            },
+        )
+        .unwrap();
+        assert_eq!(calls, ["New"]);
+        assert_eq!(safety_checks, 3);
+        result.recheck_at(&roots).unwrap();
+        assert!(result
+            .projects()
+            .iter()
+            .all(|project| project.state() == DestinationState::Existing));
+        assert_eq!(
+            fs::read(workspace.join("New/student.txt")).unwrap(),
+            b"original project bytes"
+        );
+        assert_eq!(
+            fs::read(bound.join("student work.txt")).unwrap(),
+            b"keep dirty work"
+        );
+        assert_eq!(fs::read(record_path(&roots)).unwrap(), original_reference);
+        assert_eq!(fs::read(&primary).unwrap(), bytes);
+        assert_eq!(fs::read(Path::new(&env[0].1)).unwrap(), global_before);
+        // A repeated reviewed phase may observe existing objects, never clone again.
+        project_phase_at(
+            result,
+            &config,
+            &roots,
+            || Ok(()),
+            |_, _| panic!("existing projects must not be cloned"),
+        )
+        .unwrap();
+    }
+    #[test]
+    fn execution_native_phase_safety_denial_and_scope_change_stop_before_staging() {
+        use super::super::super::tests::fixture;
+        let (f, roots, workspace, _) = fixture();
+        let (config, primary) = configured(&f.directory);
+        let before = fs::read_dir(&workspace).unwrap().count();
+        let result = project_phase_at(
+            review_at(&roots, &["New"]).unwrap(),
+            &config,
+            &roots,
+            || {
+                Err(PhaseError::Safety(
+                    crate::safety::Decision::BlockActivityUnknown,
+                ))
+            },
+            |_, _| panic!("blocked safety must not launch Git"),
+        );
+        assert!(matches!(
+            result,
+            Err(PhaseError::Safety(
+                crate::safety::Decision::BlockActivityUnknown
+            ))
+        ));
+        assert_eq!(fs::read_dir(&workspace).unwrap().count(), before);
+        let mismatched = project_phase_at(
+            review_at(&roots, &["Other"]).unwrap(),
+            &config,
+            &roots,
+            || Ok(()),
+            |_, _| panic!("mismatched scope must not launch Git"),
+        );
+        assert!(matches!(mismatched, Err(PhaseError::Configuration)));
+        fs::write(primary, b"changed bytes").unwrap();
+        let changed = project_phase_at(
+            review_at(&roots, &["New"]).unwrap(),
+            &config,
+            &roots,
+            || Ok(()),
+            |_, _| panic!("changed configuration must not launch Git"),
+        );
+        assert!(matches!(changed, Err(PhaseError::Configuration)));
+        assert_eq!(fs::read_dir(&workspace).unwrap().count(), before);
+    }
+    #[test]
+    fn execution_native_phase_late_source_change_keeps_first_publication_and_stops_next_project() {
+        use super::super::super::tests::fixture;
+        let (f, roots, workspace, bound) = fixture();
+        let git = git();
+        let env = isolated(&f.directory);
+        let source = source(&f.directory, &git, &env_ref(&env));
+        local_rewrite(&env, &source, None);
+        let primary = f.directory.join("phase-late.csv");
+        let bytes: &[u8] = if cfg!(windows) {
+            b"Name,Url,Folder\nFirst,https://example.invalid/frozen,First\nSecond,https://example.invalid/frozen,Second\n"
+        } else {
+            b"name,url,branch,enabled\nFirst,https://example.invalid/frozen,,true\nSecond,https://example.invalid/frozen,,true\n"
+        };
+        fs::write(&primary, bytes).unwrap();
+        let config = configuration::capture_at(&primary, &f.directory.join("missing.csv")).unwrap();
+        let mut calls = 0;
+        let result = project_phase_at(
+            review_at(&roots, &["First", "Second"]).unwrap(),
+            &config,
+            &roots,
+            || Ok(()),
+            |stage, config| {
+                calls += 1;
+                let published = clone_at(stage, config, &roots, &git, &env_ref(&env))?;
+                fs::write(&primary, b"newer source must be retained").unwrap();
+                Ok(published)
+            },
+        );
+        assert!(matches!(result, Err(PhaseError::Configuration)));
+        assert_eq!(calls, 1);
+        assert_eq!(
+            fs::read(workspace.join("First/student.txt")).unwrap(),
+            b"original project bytes"
+        );
+        assert!(!workspace.join("Second").exists());
+        assert_eq!(
+            fs::read(&primary).unwrap(),
+            b"newer source must be retained"
+        );
+        assert_eq!(
+            fs::read(bound.join("student work.txt")).unwrap(),
+            b"keep dirty work"
+        );
+    }
     #[test]
     fn execution_probe_child() {
         let Some(mode) = std::env::var_os("SDE_EXECUTION_TEST_MODE") else {
