@@ -12,6 +12,7 @@ const boundaries = new Set([
   "recoveryReports",
   "recoveryIncidents",
   "nativeReadQueue",
+  "projectLocations",
 ]);
 const plugin = {
   name: "read-adapter-boundaries",
@@ -91,7 +92,7 @@ const server = createServer(async (req, res) => {
       return;
     }
     const match =
-      /^\/src\/(bridge|recovery|recoveryReports|recoveryIncidents|nativeReadQueue)\.ts$/.exec(
+      /^\/src\/(bridge|recovery|recoveryReports|recoveryIncidents|nativeReadQueue|projectLocations)\.ts$/.exec(
         path,
       );
     if (match) {

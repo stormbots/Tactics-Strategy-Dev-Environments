@@ -9,7 +9,7 @@ use serde::Serialize;
 use std::sync::Mutex;
 use tauri::Manager;
 
-mod slot;
+pub(crate) mod slot;
 use slot::Slot;
 pub struct Context {
     reference: Reference,

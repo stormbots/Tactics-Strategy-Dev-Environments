@@ -508,6 +508,26 @@
     "src/SetupSavedLocations.test.tsx": [
       "saved locations in operation approval shows explicit project destinations outside the workspace and preserves existing-folder uncertainty",
       "saved locations in operation approval does not show stale project paths when no reviewed workspace is present"
+    ],
+    "src/ProjectLocationsCard.test.tsx": [
+      "project location workflow reviews explicitly, saves only the native ID, checks automatically and opens without changing project files",
+      "project location workflow discards a changed or cancelled review instead of reusing its Save decision",
+      "project location workflow rejects late inspection results after navigation and discards the returned native context",
+      "project location workflow keeps a saved choice when follow-up is incomplete and rechecks it without another Save",
+      "project location workflow keeps Save failures in the card and never retries or restores an older reference automatically",
+      "project location workflow submits Save once even when the user clicks twice before it finishes",
+      "project location workflow reads persisted choices again after reopening instead of keeping browser-only preferences",
+      "project location workflow keeps earlier paths visible when a read fails and does not replace them with defaults",
+      "project location workflow leaves native-only location decisions disabled in preview",
+      "project location workflow supports a workspace-only choice without inventing required projects"
+    ],
+    "src/projectLocations.test.ts": [
+      "native location bridge sends candidate paths only to inspection and an opaque ID only to explicit Save",
+      "native location bridge opens only the fixed current-workspace destination and discards only a native review ID"
+    ],
+    "src/AppProjectLocations.test.tsx": [
+      "app project-location integration invalidates old operation approval and refreshes validation automatically after reference Save",
+      "app project-location integration does not keep a previous ready result when the automatic validation collection fails"
     ]
   },
   "browser": [
@@ -1272,6 +1292,26 @@
       "file": "windows-filename-review.spec.ts",
       "title": "Windows required filename setting is disclosed before every approval at 1140px",
       "added": true
+    },
+    {
+      "file": "project-locations.spec.ts",
+      "title": "Light saved location decisions and follow-up remain together at 390px",
+      "project": "chromium"
+    },
+    {
+      "file": "project-locations.spec.ts",
+      "title": "Light saved location decisions and follow-up remain together at 1140px",
+      "project": "chromium"
+    },
+    {
+      "file": "project-locations.spec.ts",
+      "title": "Dark saved location decisions and follow-up remain together at 390px",
+      "project": "chromium"
+    },
+    {
+      "file": "project-locations.spec.ts",
+      "title": "Dark saved location decisions and follow-up remain together at 1140px",
+      "project": "chromium"
     }
   ],
   "source": "6aa9cefe69edfb3b82c1f426722addd76cebcc07",

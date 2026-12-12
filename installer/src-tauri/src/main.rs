@@ -9,6 +9,7 @@ mod launch_outcome;
 mod journal;
 mod preflight;
 mod setup_review;
+mod project_locations;
 mod process;
 mod streaming;
 mod protocol;
@@ -143,7 +144,7 @@ fn platform() -> Platform {
         )
     }
 }
-fn backend(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+fn backend<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Result<PathBuf, String> {
     if cfg!(debug_assertions) {
         return std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent().and_then(std::path::Path::parent)
@@ -715,6 +716,7 @@ fn main() {
     builder
         .manage(Busy::default())
         .manage(setup_review::Reviews::default())
+        .manage(project_locations::Reviews::default())
         .manage(recovery_state::Views::default())
         .manage(history_views::Views::default())
         .manage(updates::Checks::default())
@@ -747,6 +749,10 @@ fn main() {
             updates::open_release,
             setup_review::prepare_setup_review,
             setup_review::discard_setup_review,
+            project_locations::inspect_project_locations,
+            project_locations::review_project_locations,
+            project_locations::discard_project_locations,
+            project_locations::save_project_locations,
             preflight::check_operation_preflight
         ])
         .on_window_event(|window, event| {
